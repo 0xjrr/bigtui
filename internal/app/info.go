@@ -2,26 +2,60 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/format"
 	"github.com/0xjrr/bigtui/internal/project"
 	"github.com/0xjrr/bigtui/internal/ui/grid"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/lipgloss"
 )
 
+type previewLine struct {
+	row, first int
+	widths     []int
+}
+
+type infoLayout struct {
+	width, height, viewport int
+	lines                   []string
+	preview                 map[int]previewLine
+}
+
 func (m model) infoView() string {
-	outerWidth := max(40, m.width-4)
-	outerHeight := max(12, m.height-4)
-	styleWidth := max(1, outerWidth-2)
-	styleHeight := max(1, outerHeight-2)
-	lines := text.WrapLines(m.infoLines(), max(20, styleWidth-6))
-	visible := scrollWindow(lines, m.infoScroll, max(1, max(1, styleHeight-6)-1))
-	visible = append(visible, "", theme.Bright("Up/Down scroll  ·  Enter/Esc close"))
-	return theme.Modal(styleWidth, styleHeight).Render(lipgloss.JoinVertical(lipgloss.Left, visible...))
+	doc := m.infoLayout()
+	visible := scrollWindow(doc.lines, m.infoScroll, doc.viewport)
+	visible = append(visible, "", theme.Bright("↑/↓ or wheel scroll  ·  Enter/Esc close"))
+	return theme.Modal(doc.width, doc.height).Render(lipgloss.JoinVertical(lipgloss.Left, visible...))
+}
+
+func (m *model) infoMouse(point image.Point, delta int) {
+	doc := m.infoLayout()
+	if !point.In(image.Rect(0, 0, doc.width+2, doc.height+2)) {
+		return
+	}
+	limit := max(0, len(doc.lines)-doc.viewport)
+	top := clamp(m.infoScroll, 0, limit)
+	if delta != 0 {
+		m.infoScroll = clamp(top+delta*wheelRows, 0, limit)
+		return
+	}
+	// The modal has a border and two cells of padding. Preview rows are indented.
+	y := point.Y - 3
+	if y < 0 || y >= doc.viewport {
+		return
+	}
+	line, ok := doc.preview[top+y]
+	if !ok {
+		return
+	}
+	col := grid.ColumnAt(line.widths, point.X-5)
+	if col >= 0 {
+		m.previewRow, m.previewColumn = line.row, line.first+col
+	}
 }
 
 func scrollWindow(lines []string, scroll, viewport int) []string {
@@ -30,30 +64,65 @@ func scrollWindow(lines []string, scroll, viewport int) []string {
 	return append([]string{}, lines[start:end]...)
 }
 
-func (m model) infoLines() []string {
-	title, name, details := m.infoContent()
+func (m model) infoLayout() infoLayout {
+	doc := infoLayout{width: max(38, m.width-6), height: max(10, m.height-6)}
+	doc.viewport = max(1, doc.height-7)
+	title, name, details, child := m.infoContent()
 	lines := []string{theme.Title(title), "", theme.Strong(name), ""}
 	for _, detail := range details {
 		lines = append(lines, theme.Dim(detail))
 	}
-	return lines
+	doc.lines = lines
+	if m.width > 0 {
+		doc.lines = text.WrapLines(lines, doc.width-6)
+	}
+	if child == nil || !child.DetailsLoaded || len(child.Columns) == 0 {
+		return doc
+	}
+	doc.lines = append(doc.lines, "", theme.Dim("Preview"))
+	doc.preview = make(map[int]previewLine)
+	// Keep each cell intact on narrow terminals by wrapping at column boundaries.
+	widths := grid.PreviewWidths(child.Columns, child.Preview)
+	for first := 0; first < len(widths); {
+		end := first + 1
+		for space := doc.width - 6 - widths[first]; end < len(widths) && widths[end]+2 <= space; end++ {
+			space -= widths[end] + 2
+		}
+		group := widths[first:end]
+		doc.lines = append(doc.lines, theme.Dim("  "+grid.Row(child.Columns[first:end], group)), theme.Dim("  "+grid.Separator(group)))
+		for row, values := range child.Preview {
+			cells := grid.Window(values, first, end)
+			for j, v := range cells {
+				cell := grid.Cell(v, group[j])
+				if row == m.previewRow && first+j == m.previewColumn {
+					cells[j] = lipgloss.NewStyle().Foreground(theme.Accent).Bold(true).Reverse(true).Render(cell)
+				} else {
+					cells[j] = theme.Dim(cell)
+				}
+			}
+			doc.preview[len(doc.lines)] = previewLine{row, first, group}
+			doc.lines = append(doc.lines, "  "+strings.Join(cells, "  "))
+		}
+		first = end
+	}
+	return doc
 }
 
-func (m model) infoContent() (string, string, []string) {
+func (m model) infoContent() (string, string, []string, *project.Resource) {
 	item := m.projects[m.active]
 	if !m.datasetExists(m.active, m.selectedDataset) {
 		name := item.Name
 		if name == "" {
 			name = item.ID
 		}
-		return "PROJECT", name, []string{"Project ID  " + item.ID}
+		return "PROJECT", name, []string{"Project ID  " + item.ID}, nil
 	}
 	dataset := item.Resources[m.selectedDataset]
 	if m.selectedChild < 0 || m.selectedChild >= len(dataset.Children) {
-		return "DATASET", dataset.Name, []string{"Project  " + item.ID, fmt.Sprintf("Children  %d tables/views", len(dataset.Children))}
+		return "DATASET", dataset.Name, []string{"Project  " + item.ID, fmt.Sprintf("Children  %d tables/views", len(dataset.Children))}, nil
 	}
 	child := dataset.Children[m.selectedChild]
-	return strings.ToUpper(child.Kind), child.Name, m.childInfoLines(item.ID, dataset.Name, child)
+	return strings.ToUpper(child.Kind), child.Name, m.childInfoLines(item.ID, dataset.Name, child), &child
 }
 
 func (m model) childInfoLines(projectID, datasetName string, child project.Resource) []string {
@@ -64,7 +133,6 @@ func (m model) childInfoLines(projectID, datasetName string, child project.Resou
 	details = append(details, resourceInfoLines(child)...)
 	details = append(details, m.viewQueryLines(child)...)
 	details = append(details, externalSourceLines(child)...)
-	details = append(details, previewInfoLines(child)...)
 	return details
 }
 
@@ -88,13 +156,6 @@ func externalSourceLines(child project.Resource) []string {
 		lines = append(lines, "  "+text.Truncate(source, 58))
 	}
 	return lines
-}
-
-func previewInfoLines(child project.Resource) []string {
-	if len(child.Columns) == 0 {
-		return nil
-	}
-	return append([]string{"", "Preview"}, grid.Preview(child.Columns, child.Preview)...)
 }
 
 func resourceInfoLines(resource project.Resource) []string {

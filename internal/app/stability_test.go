@@ -60,7 +60,8 @@ func TestLatestQueryOwnsResultsAndBackgroundRunsKeepHistory(t *testing.T) {
 	m.activeQueryTab().editor.SetValue("SELECT * FROM customers")
 	m, first := press(m, tea.KeyCtrlR)
 	m.activeQueryTab().editor.SetValue("SELECT 1")
-	m, second := press(m, tea.KeyCtrlR)
+	// Simulate an already queued run independently of the duplicate submission guard.
+	second := m.runQuery(m.recordQuery())
 	m.addTab()
 	status := m.status
 	m = runCommand(t, m, second)

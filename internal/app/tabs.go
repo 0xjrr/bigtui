@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/naming"
 )
 
@@ -26,6 +27,10 @@ func (m *model) addTab() {
 func (m *model) closeTab() {
 	if len(m.tabs) == 1 {
 		m.status = "Cannot close the last tab."
+		return
+	}
+	if _, ok := m.client.(bigquery.Runner); ok && m.activeQueryTab().running() {
+		m.status = "Running job · use F6 before closing this tab"
 		return
 	}
 	m.activeQueryTab().invalidateAnalysis()

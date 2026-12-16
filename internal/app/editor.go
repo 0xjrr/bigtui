@@ -2,6 +2,9 @@ package app
 
 import (
 	"fmt"
+	"strings"
+	"unicode"
+
 	"github.com/0xjrr/bigtui/internal/sqlparse"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
 	"github.com/atotto/clipboard"
@@ -9,29 +12,41 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 	"github.com/rivo/uniseg"
-	"strings"
-	"unicode"
 )
 
 type editor struct {
+	anchor, top                 int
+	selecting                   bool
 	value                       string
 	pos, width, height          int
 	focused, hideNumbers, plain bool
 }
 
-func (e editor) Value() string      { return e.value }
-func (e *editor) SetValue(s string) { e.value = s; e.pos = len([]rune(s)) }
-func (e *editor) Focus()            { e.focused = true }
-func (e *editor) Blur()             { e.focused = false }
-func (e editor) Focused() bool      { return e.focused }
-func (e *editor) CursorEnd()        { e.pos = len([]rune(e.value)) }
-func cursorOffset(e editor) int     { return e.pos }
+func (e editor) Value() string { return e.value }
+func (e *editor) SetValue(s string) {
+	e.value = s
+	e.pos = len([]rune(s))
+	e.selecting = false
+	e.top = 0
+}
+func (e *editor) Focus()        { e.focused = true }
+func (e *editor) Blur()         { e.focused = false }
+func (e editor) Focused() bool  { return e.focused }
+func (e *editor) CursorEnd()    { e.pos = len([]rune(e.value)) }
+func cursorOffset(e editor) int { return e.pos }
 func (e *editor) replace(a, b int, s string) {
 	r := []rune(e.value)
 	e.value = string(r[:a]) + s + string(r[b:])
 	e.pos = a + len([]rune(s))
+	e.selecting = false
 }
-func (e *editor) InsertString(s string) { e.replace(e.pos, e.pos, s) }
+func (e editor) selection() (int, int) {
+	if !e.selecting {
+		return e.pos, e.pos
+	}
+	return min(e.anchor, e.pos), max(e.anchor, e.pos)
+}
+func (e *editor) InsertString(s string) { a, b := e.selection(); e.replace(a, b, s) }
 func (e editor) lineRange() (int, int) {
 	r := []rune(e.value)
 	a, b := e.pos, e.pos
@@ -104,7 +119,11 @@ func (e editor) lines() ([]screenLine, int, int) {
 }
 func (e editor) vertical(delta int) int {
 	lines, row, col := e.lines()
-	target := lines[clamp(row+delta, 0, len(lines)-1)]
+	return e.positionOnLine(lines[clamp(row+delta, 0, len(lines)-1)], col)
+}
+
+// Map a screen column to a rune offset using the same widths as rendering.
+func (e editor) positionOnLine(target screenLine, col int) int {
 	r := []rune(e.value)
 	i := target.start
 	for i < target.end && col >= runeWidth(r[i]) {
@@ -116,6 +135,22 @@ func (e editor) vertical(delta int) int {
 	}
 	return i
 }
+
+func (e editor) firstLine(row, count int) int {
+	height := max(1, e.height)
+	return clamp(e.top, max(0, row-height+1), min(row, max(0, count-height)))
+}
+
+func (e *editor) placeCursor(x, y int) {
+	lines, row, _ := e.lines()
+	e.top = e.firstLine(row, len(lines))
+	if y < 0 || y >= e.height || e.top+y >= len(lines) {
+		return
+	}
+	e.pos = e.positionOnLine(lines[e.top+y], max(0, x-e.gutter()))
+	e.selecting = false
+}
+
 func (e editor) Update(msg tea.Msg) (editor, tea.Cmd) {
 	k, ok := msg.(tea.KeyMsg)
 	if !ok || !e.focused {
@@ -123,7 +158,25 @@ func (e editor) Update(msg tea.Msg) (editor, tea.Cmd) {
 	}
 	r := []rune(e.value)
 	a, b := e.lineRange()
-	switch k.String() {
+	key := k.String()
+	if strings.HasPrefix(key, "shift+") && k.Type != tea.KeyRunes {
+		if !e.selecting {
+			e.anchor = e.pos
+			e.selecting = true
+		}
+		key = strings.TrimPrefix(key, "shift+")
+	} else {
+		switch key {
+		case "backspace", "ctrl+h", "delete", "ctrl+d":
+			if start, end := e.selection(); start < end {
+				e.replace(start, end, "")
+				return e, nil
+			}
+		case "left", "right", "up", "down", "home", "end", "pgup", "pgdown", "ctrl+home", "ctrl+end", "ctrl+a", "ctrl+e", "ctrl+b", "ctrl+f", "alt+b", "alt+f", "esc":
+			e.selecting = false
+		}
+	}
+	switch key {
 	case "left", "ctrl+b":
 		e.pos = max(0, e.pos-1)
 	case "right", "ctrl+f":
@@ -185,8 +238,9 @@ func (e editor) Update(msg tea.Msg) (editor, tea.Cmd) {
 func (e editor) render() (string, int, int) {
 	lines, row, col := e.lines()
 	height := max(1, e.height)
-	start := max(0, row-height+1)
+	start := e.firstLine(row, len(lines))
 	tokens := sqlparse.Tokens(e.value)
+	selStart, selEnd := e.selection()
 	r := []rune(e.value)
 	var output []string
 	token := 0
@@ -221,6 +275,8 @@ func (e editor) render() (string, int, int) {
 				style = style.Foreground(theme.Literal)
 			case "comment":
 				style = style.Foreground(theme.Muted).Italic(true)
+			case "selected":
+				style = style.Reverse(true).Underline(true)
 			case "cursor":
 				style = style.Foreground(theme.Panel).Background(theme.Accent).Reverse(false)
 			}
@@ -235,7 +291,9 @@ func (e editor) render() (string, int, int) {
 			if !e.plain && token < len(tokens) && tokens[token].Start <= i {
 				kind = tokens[token].Kind
 			}
-			if active && i == e.pos {
+			if i >= selStart && i < selEnd {
+				kind = "selected"
+			} else if active && i == e.pos {
 				kind = "cursor"
 			}
 			if kind != last {

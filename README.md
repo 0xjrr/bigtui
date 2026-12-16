@@ -107,7 +107,11 @@ On startup, bigtui checks for Google Application Default Credentials. If none ar
 
 The default screen loads the Google Cloud projects available to the authenticated user and lists them in a fixed-size, scrolling pane. Datasets load when a project is expanded, tables and views load when a dataset is expanded, and table metadata plus five-row previews load only when a resource is inspected. Hidden datasets are excluded by default; focus the projects pane and press `ctrl+h` to show or hide them. This keeps startup responsive for accounts with many projects and tables. If the account has no accessible projects or datasets, the empty state is shown.
 
-Left-click a panel to focus it, or use `tab` and `shift+tab` to move between panels. Clicking changes focus only, keeping the editor cursor and current selections in place. Press `ctrl+r` in the editor to run a query and `?` outside the editor to open the keymap. The query editor suggests projects, datasets, tables, views, columns, and SQL keywords automatically as you type; use up/down to navigate, `enter` to accept, and `esc` to dismiss.
+Left-click a panel to focus it, or use `tab` and `shift+tab` to move between panels.
+
+Click a panel title or border to focus it without moving the selection. Click in SQL to place the cursor. In Explorer, click a project or dataset to expand or collapse it, then click a table or view to select it. Press `Enter` to inspect it. Click a value in Results or in the table preview to highlight it. The mouse wheel scrolls Explorer, table details and Results under the pointer. Scrolling past the end of a results page loads the next one.
+
+Press `ctrl+r` in the editor to run a query and `?` outside the editor to open the keymap. The query editor suggests projects, datasets, tables, views, columns, and SQL keywords automatically as you type; use up/down to navigate, `enter` to accept, and `esc` to dismiss.
 
 For UI testing without relying on BigQuery resources, start with the fixture catalog:
 
@@ -115,7 +119,26 @@ For UI testing without relying on BigQuery resources, start with the fixture cat
 go run ./cmd/bigtui --mock
 ```
 
-Offline mode skips authentication and never contacts BigQuery. Ctrl+R shows simulated customer rows for any non-empty SQL. Use `SELECT 1` for one column or `error` for a simulated failure. The demo does not parse or validate SQL.
+Offline mode skips authentication and never contacts BigQuery. Try `SELECT 1` for a cache hit, `pages` for 1,025 sample rows, `slow` to try cancellation, `error` to see an error location and `large` to simulate a 5 TB estimate. Other queries show sample customer rows.
+
+### Query controls in v1.2
+
+Run `python3 docs/v1.2/guide.py` for a [self-paced offline walkthrough](docs/v1.2/plan.md#guided-preview). Add `--mouse` for the [nine-step mouse guide](docs/v1.2/plan.md#mouse-walkthrough). The lower pane explains each action and waits for **N** to advance or **R** to replay.
+
+| Key | Action |
+| --- | --- |
+| Ctrl+R | Run the full editor contents, including when text is selected. |
+| F5 | Run the statement at the cursor. |
+| Shift+arrows or Shift+Home/End, then F8 | Run only the highlighted SQL. |
+| F6 | Request cancellation of the active tab’s job. Wait for the final status before retrying. |
+| F7 | Change the maximum bytes billed for future runs across all tabs. Enter zero for the project default. |
+| Page Up / Page Down | Fetch the previous or next page with Results focused. |
+
+The header shows the billing project and limit. The dry run estimates the **whole script** after editing. The same byte limit applies to the actual SQL submitted in any run mode. The write confirmation opens with **Cancel** selected. Press Enter or Esc to cancel. To submit, select **Run** with Tab, the left arrow or a click, then press Enter. The local statement scanner is a convenience for common GoogleSQL syntax. Check the SQL before running it.
+
+Set initial options with `--max-bytes-billed` (default 0) and `--page-size` (default 100, range 1–10,000). Each tab retains one result page. A failed page read can be retried without running the query again. The app waits up to 30 minutes for a job, then requests cancellation. A timeout leaves the remote outcome uncertain.
+
+### Development data
 
 To create real BigQuery demo data in an accessible project during development, run the standalone seed utility:
 

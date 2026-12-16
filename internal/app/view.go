@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/0xjrr/bigtui/internal/bigquery"
+	"github.com/0xjrr/bigtui/internal/format"
 	"github.com/0xjrr/bigtui/internal/sqlparse"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
@@ -17,6 +18,9 @@ func (m model) View() string {
 	switch {
 	case m.width == 0:
 		return "Starting bigtui..."
+	case m.write.start != nil:
+		view, _, _ := m.writeView()
+		return view
 	case m.prompt != "":
 		return m.promptView()
 	case m.showInfo:
@@ -75,8 +79,12 @@ func (m model) workspaceView() (string, workspaceBounds) {
 	if desc != "" {
 		detail += " · " + desc
 	}
+	tab := m.activeQueryTab()
+	if summary := tab.jobSummary(); summary != "" && (!m.completionOpen || tab.running()) && m.focus != focusProjects {
+		detail = summary
+	}
 	status := m.status
-	if v := m.activeQueryTab().validation; v != "" {
+	if v := tab.validation; v != "" && !strings.Contains(status, strings.TrimPrefix(v, "Invalid · ")) {
 		status += "   " + v
 	}
 	color := theme.Accent
@@ -94,14 +102,25 @@ func (m model) workspaceView() (string, workspaceBounds) {
 
 func (m model) headerView() string {
 	title := theme.Strong("BIGTUI") + "  " + theme.Dim("BigQuery workspace")
-	if _, offline := m.client.(bigquery.OfflineClient); offline {
+	switch m.client.(type) {
+	case bigquery.OfflineClient, bigquery.DemoClient:
 		title = theme.Strong("BIGTUI") + "  " + theme.Emphasis("OFFLINE DEMO")
 	}
 	billing := "BILLING: none"
 	if id := m.billingProjectID(); id != "" {
 		billing = "BILLING: " + id
 	}
-	billingView := theme.Dim(billing)
+	limit := "Max: default"
+	if m.maxBytes > 0 {
+		limit = "Max: " + format.Bytes(m.maxBytes)
+	}
+	if lipgloss.Width(title+"  "+limit+"   "+billing) > m.width {
+		title = theme.Strong("BIGTUI")
+		if _, ok := m.client.(bigquery.DemoClient); ok {
+			title = theme.Emphasis("OFFLINE DEMO")
+		}
+	}
+	billingView := theme.Dim(limit + "   " + billing)
 	spacing := max(1, m.width-lipgloss.Width(title)-lipgloss.Width(billingView))
 	return title + strings.Repeat(" ", spacing) + billingView
 }
@@ -224,8 +243,8 @@ func (m model) contextInfo() (string, string) {
 }
 
 func (m model) shortcutView() string {
-	hint := map[focus]string{focusEditor: "Ctrl+R Run", focusProjects: "←/→ Tree  Enter Info", focusHistory: "Enter Load", focusResults: "Arrows Move  F4 Zoom"}[m.focus]
-	return theme.Bright(ansi.Truncate(hint+"   Tab Focus   F9 Explorer   F10 History   F1 Help   Ctrl+S Search   Ctrl+N New tab   F2 Rename", m.width, "…"))
+	hint := map[focus]string{focusEditor: "F5 Statement  F8 Selection  Ctrl+R Script  F6 Cancel  F7 Limit", focusProjects: "←/→ Tree  Enter Info", focusHistory: "Enter Load", focusResults: "PgUp/PgDn Pages  Arrows Move  F4 Zoom"}[m.focus]
+	return theme.Bright(ansi.Truncate(hint+"   F1 Help   Tab Focus   F9 Explorer   F10 History   Ctrl+S Search   Ctrl+N New tab   F2 Rename", m.width, "…"))
 }
 
 func focusLabel(current focus) string {

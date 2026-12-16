@@ -1,7 +1,10 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/format"
@@ -34,7 +37,26 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case tea.WindowSizeMsg:
 		m.resize(message.Width, message.Height)
 	case tea.MouseMsg:
-		m.handleMouse(message)
+		return m.handleMouse(message)
+	case jobReady:
+		return m.startWait(message)
+	case cancelResult:
+		i := m.tabIndex(message.tabID)
+		if i >= 0 && m.tabs[i].running() && len(m.tabs[i].history)-1 == message.history && message.err != nil {
+			m.tabs[i].cancelling = false
+			if i == m.activeTab {
+				m.status = "Cancellation failed: " + message.err.Error()
+			}
+		}
+		return nil
+	case elapsed:
+		i := m.tabIndex(message.tabID)
+		if i >= 0 && m.tabs[i].running() && len(m.tabs[i].history)-1 == message.history {
+			return tick(message)
+		}
+		return nil
+	case pageResult:
+		m.applyPage(message)
 		return nil
 	case queryFinished:
 		m.applyQueryResult(message)
@@ -74,6 +96,10 @@ func (m *model) forwardToFocus(msg tea.Msg) tea.Cmd {
 		if _, ok := msg.(tea.KeyMsg); !ok {
 			return command
 		}
+		if a, b := tab.editor.selection(); a != b {
+			m.closeCompletion()
+			return command
+		}
 		return tea.Batch(command, m.refreshCompletion())
 	}
 	return command
@@ -103,27 +129,53 @@ func (m *model) applyQueryResult(msg queryFinished) {
 		return
 	}
 	record := &tab.history[msg.history]
-	if msg.err != nil {
+	if record.status != "running" {
+		return
+	}
+	record.stats = msg.stats
+	record.duration = msg.stats.Duration
+	if record.duration <= 0 {
+		record.duration = time.Since(record.started)
+	}
+	switch {
+	case errors.Is(msg.err, context.Canceled):
+		record.status = "cancelled"
+	case errors.Is(msg.err, context.DeadlineExceeded):
+		record.status = "timed out"
+	case msg.err != nil:
 		record.status = "failed"
-	} else {
+	default:
 		record.status = "done"
 		record.rows = msg.result.Total
 	}
 	if msg.history != len(tab.history)-1 {
 		return
 	}
+	tab.cancelling = false
+	tab.firstPageFailed = msg.pageErr != nil
 	if msg.err == nil {
 		m.setResult(i, msg.result)
 	}
 	if i != m.activeTab {
 		return
 	}
-	if msg.err != nil {
-		m.status = "Query failed: " + msg.err.Error()
-	} else if msg.result.Total == 1 {
-		m.status = "Returned 1 row"
-	} else {
-		m.status = fmt.Sprintf("Returned %d rows", msg.result.Total)
+	if tab.firstPageFailed {
+		m.status = "Job completed · result read failed: " + msg.pageErr.Error()
+		return
+	}
+	switch record.status {
+	case "cancelled":
+		m.status = "Query cancelled"
+	case "timed out":
+		m.status = "Timed out · check job status before retrying"
+	case "failed":
+		m.status = "Query failed: " + tab.locateError(*record, msg.err)
+	default:
+		if msg.result.Total == 1 {
+			m.status = "Returned 1 row"
+		} else {
+			m.status = fmt.Sprintf("Returned %d rows", msg.result.Total)
+		}
 	}
 }
 
@@ -135,13 +187,13 @@ func (m *model) applyAnalysis(msg queryAnalyzed) {
 	tab := &m.tabs[i]
 	tab.cancelAnalysis = nil
 	if msg.analysis.Err != nil {
-		tab.validation = "0 Invalid · " + text.Truncate(format.ValidationError(msg.analysis.Err), 70)
+		tab.validation = "Invalid · " + text.Truncate(format.ValidationError(msg.analysis.Err), 70)
 		return
 	}
 	if !msg.analysis.Valid {
 		return
 	}
-	tab.validation = fmt.Sprintf("1 Valid · %s processed", format.Bytes(msg.analysis.BytesProcessed))
+	tab.validation = fmt.Sprintf("Script estimate · %s", format.Bytes(msg.analysis.BytesProcessed))
 }
 
 func (m *model) applyProjects(msg projectsLoaded) bool {

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0xjrr/bigtui/internal/project"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/0xjrr/bigtui/internal/project"
 )
 
 func TestEnterOpensResourceInfoModal(t *testing.T) {
@@ -197,5 +197,5 @@ func TestHelpModalSwallowsWorkspaceShortcuts(t *testing.T) {
 }
 
 func infoText(state model) string {
-	return strings.Join(state.infoLines(), "\n")
+	return strings.Join(state.infoLayout().lines, "\n")
 }

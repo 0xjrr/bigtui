@@ -25,29 +25,38 @@ const (
 )
 
 type runRecord struct {
-	sql     string
-	started time.Time
-	status  string
-	rows    uint64
+	project, jobID, mode string
+	duration             time.Duration
+	stats                bigquery.Stats
+	line, col, offset    int
+	sql                  string
+	started              time.Time
+	status               string
+	rows                 uint64
 }
 
 type queryTab struct {
-	id             int
-	validation     string
-	analysisSQL    string
-	revision       uint64
-	cancelAnalysis context.CancelFunc
-	title          string
-	renamed        bool
-	editor         editor
-	resultWidth    int
-	resultHeight   int
-	columnWidths   []int
-	history        []runRecord
-	historyCursor  int
-	result         bigquery.Result
-	resultRow      int
-	resultColumn   int
+	job                bigquery.Job
+	cancelling, paging bool
+	firstPageFailed    bool
+	id                 int
+	validation         string
+	analysisSQL        string
+	revision           uint64
+	cancelAnalysis     context.CancelFunc
+	title              string
+	renamed            bool
+	editor             editor
+	resultWidth        int
+	resultHeight       int
+	columnWidths       []int
+	history            []runRecord
+	historyCursor      int
+	result             bigquery.Result
+	resultTop          int
+	resultLeft         int
+	resultRow          int
+	resultColumn       int
 }
 
 type searchResult struct {
@@ -62,12 +71,21 @@ type searchResult struct {
 }
 
 type projectRow struct {
-	text     string
-	selected bool
+	project, dataset, child int
+	text                    string
+	selected                bool
+}
+
+type Options struct {
+	PageSize       int
+	MaxBytesBilled int64
 }
 
 type model struct {
+	pageSize int
+	maxBytes int64
 	panels
+	write              writeConfirmation
 	prompt             string
 	input              textinput.Model
 	submit             func(*model, string) tea.Cmd
@@ -91,6 +109,8 @@ type model struct {
 	expandedDataset    map[string]bool
 	showInfo           bool
 	infoScroll         int
+	previewRow         int
+	previewColumn      int
 	searchOpen         bool
 	searchInput        textinput.Model
 	searchResults      []searchResult
@@ -127,7 +147,14 @@ func NewWithLoader(client bigquery.Client, loader project.CatalogLoader) *tea.Pr
 }
 
 func NewWithProjectsAndLoader(client bigquery.Client, projects []project.Project, loader project.CatalogLoader) *tea.Program {
-	return tea.NewProgram(initialModelWithProjectsAndLoader(client, projects, loader),
+	return NewProgram(client, projects, loader, Options{PageSize: 100})
+}
+
+func NewProgram(client bigquery.Client, projects []project.Project, loader project.CatalogLoader, opts Options) *tea.Program {
+	m := initialModelWithProjectsAndLoader(client, projects, loader)
+	m.pageSize = clamp(opts.PageSize, 1, 10000)
+	m.maxBytes = opts.MaxBytesBilled
+	return tea.NewProgram(m,
 		tea.WithAltScreen(), tea.WithMouseCellMotion())
 }
 
@@ -152,6 +179,8 @@ func initialModelWithProjectsAndLoader(client bigquery.Client, projects []projec
 	tab.editor.Focus()
 	return model{
 		client:          client,
+		pageSize:        100,
+		previewRow:      -1,
 		loader:          loader,
 		projects:        projects,
 		focus:           focusEditor,
