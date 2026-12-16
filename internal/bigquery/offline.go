@@ -11,7 +11,7 @@ import (
 type OfflineClient struct{}
 
 func (OfflineClient) Query(_ context.Context, _ string, sql string) (Result, error) {
-	switch strings.ToLower(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(sql), ";"))) {
+	switch demoSQL(sql) {
 	case "":
 		return Result{}, errors.New("enter a query to preview results")
 	case "select 1":
@@ -27,4 +27,8 @@ func (OfflineClient) Query(_ context.Context, _ string, sql string) (Result, err
 		{Values: []string{"5", "Ida Gomes", "startup", "2", "470.50"}},
 	}
 	return Result{Columns: []string{"customer_id", "name", "segment", "order_count", "lifetime_value"}, Rows: rows, Total: uint64(len(rows))}, nil
+}
+
+func demoSQL(sql string) string {
+	return strings.ToLower(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(sql), ";")))
 }

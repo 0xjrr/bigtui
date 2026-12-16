@@ -2,16 +2,17 @@ package app
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/ui/grid"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const (
-	rowNumberWidth       = 5
 	resultColumnMaxWidth = 20
 	resultColumnMinWidth = 8
 )
@@ -43,17 +44,36 @@ func (m model) resultView() string {
 	height := max(3, m.tabs[m.activeTab].resultHeight)
 	width := max(10, m.tabs[m.activeTab].resultWidth)
 	box := theme.Box(m.focus == focusResults).Width(width).Height(height).Render(m.renderResults())
-	return lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusResults), box)
+	title := m.panelTitle(focusResults)
+	t := m.activeQueryTab()
+	if n := len(t.result.Rows); n > 0 {
+		title += theme.Dim(fmt.Sprintf("   %d–%d of %d", t.result.Offset+1, t.result.Offset+uint64(n), max(t.result.Total, uint64(n))))
+	}
+	return lipgloss.JoinVertical(lipgloss.Left, ansi.Truncate(title, width+2, "…"), box)
+}
+
+func (t queryTab) rowNumberWidth() int {
+	return 2 + max(3, len(strconv.FormatUint(max(t.result.Total, t.result.Offset+uint64(len(t.result.Rows))), 10)))
 }
 
 func (m model) renderResults() string {
 	tab := m.tabs[m.activeTab]
 	if len(tab.result.Columns) == 0 {
+		if tab.firstPageFailed {
+			return theme.Dim("  Job completed · PgDn to retry loading results")
+		}
+		if tab.running() {
+			return theme.Emphasis("  Running…")
+		}
+		if len(tab.history) > 0 {
+			r := tab.history[len(tab.history)-1]
+			return theme.Dim("  Job " + r.status + " · no results")
+		}
 		return theme.Dim("  Run SQL to see results here")
 	}
 	widths := tab.columnWidths
 	offset, end := visibleResultColumns(tab, widths)
-	padding := strings.Repeat(" ", rowNumberWidth)
+	padding := strings.Repeat(" ", tab.rowNumberWidth())
 	lines := []string{
 		padding + grid.Row(tab.result.Columns[offset:end], widths[offset:end]),
 		padding + grid.Separator(widths[offset:end]),
@@ -79,7 +99,7 @@ func (m model) renderResults() string {
 			}
 			cells = append(cells, style.Render(cell))
 		}
-		line := fmt.Sprintf("%s%3d ", marker(selected, " ", "›"), index+1) + strings.Join(cells, "  ")
+		line := fmt.Sprintf("%s%*d ", marker(selected, " ", "›"), tab.rowNumberWidth()-2, tab.result.Offset+uint64(index)+1) + strings.Join(cells, "  ")
 		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
@@ -105,11 +125,11 @@ func resultColumnWidths(result bigquery.Result) []int {
 func visibleResultColumns(tab queryTab, widths []int) (int, int) {
 	offset := tab.resultColumn
 	usedLeft := widths[offset]
-	for offset > 0 && usedLeft+2+widths[offset-1] <= tab.resultWidth-rowNumberWidth {
+	for offset > 0 && usedLeft+2+widths[offset-1] <= tab.resultWidth-tab.rowNumberWidth() {
 		offset--
 		usedLeft += 2 + widths[offset]
 	}
-	available := tab.resultWidth - rowNumberWidth
+	available := tab.resultWidth - tab.rowNumberWidth()
 	used := 0
 	end := offset
 	for end < len(widths) && used+widths[end] <= available {

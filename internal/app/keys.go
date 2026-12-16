@@ -91,6 +91,26 @@ func (m *model) handleCompletionKey(key string) (tea.Cmd, bool) {
 
 func (m *model) handleWorkspaceKey(key string) (tea.Cmd, bool) {
 	switch key {
+	case "f6":
+		return m.cancelRun(), true
+	case "f7":
+		m.editLimit()
+		return nil, true
+	case "f5", "f8":
+		if m.focus == focusEditor {
+			if key == "f8" {
+				return m.execute("selection"), true
+			}
+			return m.execute("statement"), true
+		}
+	case "pgup", "pgdown":
+		if m.focus == focusResults {
+			delta := 1
+			if key == "pgup" {
+				delta = -1
+			}
+			return m.page(delta), true
+		}
 	case "f9":
 		m.togglePanel(focusProjects)
 		return nil, true
@@ -232,13 +252,7 @@ func (m *model) runFocusedQuery() (tea.Cmd, bool) {
 	if m.focus != focusEditor {
 		return nil, false
 	}
-	if len(m.projects) == 0 {
-		m.status = "No project selected. Add a project first."
-		return nil, true
-	}
-	m.closeCompletion()
-	m.status = "Running query against " + m.billingProjectID() + "..."
-	return m.runQuery(m.recordQuery()), true
+	return m.execute("script"), true
 }
 
 func (m *model) confirmSelection() (tea.Cmd, bool) {

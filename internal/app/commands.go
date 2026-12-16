@@ -11,6 +11,8 @@ import (
 )
 
 type queryFinished struct {
+	pageErr error
+	stats   bigquery.Stats
 	result  bigquery.Result
 	err     error
 	tabID   int
@@ -55,8 +57,21 @@ func (m model) runQuery(historyIndex int) tea.Cmd {
 	projectID := m.billingProjectID()
 	tabID := m.activeQueryTab().id
 	sql := m.activeQueryTab().editor.Value()
+	if historyIndex >= 0 {
+		sql = m.activeQueryTab().history[historyIndex].sql
+	}
+	limit := m.maxBytes
 	return func() tea.Msg {
-		result, err := client.Query(context.Background(), projectID, sql)
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if runner, ok := client.(bigquery.Runner); ok {
+			job, err := runner.Start(ctx, projectID, sql, limit)
+			if err == nil {
+				return jobReady{tabID, historyIndex, job}
+			}
+			return queryFinished{tabID: tabID, history: historyIndex, err: err}
+		}
+		result, err := client.Query(ctx, projectID, sql)
 		return queryFinished{result: result, err: err, tabID: tabID, history: historyIndex}
 	}
 }
@@ -85,7 +100,8 @@ func (m *model) analyzeQuery() tea.Cmd {
 	}
 	projectID := m.billingProjectID()
 	tabID, revision := tab.id, tab.revision
-	ctx, cancel := context.WithCancel(context.Background())
+	limit := m.maxBytes
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	tab.cancelAnalysis = cancel
 	return func() tea.Msg {
 		defer cancel()
@@ -98,6 +114,9 @@ func (m *model) analyzeQuery() tea.Cmd {
 		}
 		if ctx.Err() != nil {
 			return nil
+		}
+		if runner, ok := analyzer.(bigquery.Runner); ok {
+			return queryAnalyzed{tabID: tabID, revision: revision, analysis: runner.Estimate(ctx, projectID, sql, limit)}
 		}
 		return queryAnalyzed{tabID: tabID, revision: revision, analysis: analyzer.Analyze(ctx, projectID, sql)}
 	}
