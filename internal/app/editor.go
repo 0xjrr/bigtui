@@ -2,6 +2,9 @@ package app
 
 import (
 	"fmt"
+	"strings"
+	"unicode"
+
 	"github.com/0xjrr/bigtui/internal/sqlparse"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
 	"github.com/atotto/clipboard"
@@ -9,25 +12,28 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 	"github.com/rivo/uniseg"
-	"strings"
-	"unicode"
 )
 
 type editor struct {
-	anchor                      int
+	anchor, top                 int
 	selecting                   bool
 	value                       string
 	pos, width, height          int
 	focused, hideNumbers, plain bool
 }
 
-func (e editor) Value() string      { return e.value }
-func (e *editor) SetValue(s string) { e.value = s; e.pos = len([]rune(s)); e.selecting = false }
-func (e *editor) Focus()            { e.focused = true }
-func (e *editor) Blur()             { e.focused = false }
-func (e editor) Focused() bool      { return e.focused }
-func (e *editor) CursorEnd()        { e.pos = len([]rune(e.value)) }
-func cursorOffset(e editor) int     { return e.pos }
+func (e editor) Value() string { return e.value }
+func (e *editor) SetValue(s string) {
+	e.value = s
+	e.pos = len([]rune(s))
+	e.selecting = false
+	e.top = 0
+}
+func (e *editor) Focus()        { e.focused = true }
+func (e *editor) Blur()         { e.focused = false }
+func (e editor) Focused() bool  { return e.focused }
+func (e *editor) CursorEnd()    { e.pos = len([]rune(e.value)) }
+func cursorOffset(e editor) int { return e.pos }
 func (e *editor) replace(a, b int, s string) {
 	r := []rune(e.value)
 	e.value = string(r[:a]) + s + string(r[b:])
@@ -113,7 +119,11 @@ func (e editor) lines() ([]screenLine, int, int) {
 }
 func (e editor) vertical(delta int) int {
 	lines, row, col := e.lines()
-	target := lines[clamp(row+delta, 0, len(lines)-1)]
+	return e.positionOnLine(lines[clamp(row+delta, 0, len(lines)-1)], col)
+}
+
+// Map a screen column to a rune offset using the same widths as rendering.
+func (e editor) positionOnLine(target screenLine, col int) int {
 	r := []rune(e.value)
 	i := target.start
 	for i < target.end && col >= runeWidth(r[i]) {
@@ -125,6 +135,22 @@ func (e editor) vertical(delta int) int {
 	}
 	return i
 }
+
+func (e editor) firstLine(row, count int) int {
+	height := max(1, e.height)
+	return clamp(e.top, max(0, row-height+1), min(row, max(0, count-height)))
+}
+
+func (e *editor) placeCursor(x, y int) {
+	lines, row, _ := e.lines()
+	e.top = e.firstLine(row, len(lines))
+	if y < 0 || y >= e.height || e.top+y >= len(lines) {
+		return
+	}
+	e.pos = e.positionOnLine(lines[e.top+y], max(0, x-e.gutter()))
+	e.selecting = false
+}
+
 func (e editor) Update(msg tea.Msg) (editor, tea.Cmd) {
 	k, ok := msg.(tea.KeyMsg)
 	if !ok || !e.focused {
@@ -212,7 +238,7 @@ func (e editor) Update(msg tea.Msg) (editor, tea.Cmd) {
 func (e editor) render() (string, int, int) {
 	lines, row, col := e.lines()
 	height := max(1, e.height)
-	start := max(0, row-height+1)
+	start := e.firstLine(row, len(lines))
 	tokens := sqlparse.Tokens(e.value)
 	selStart, selEnd := e.selection()
 	r := []rune(e.value)

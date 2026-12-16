@@ -2,6 +2,7 @@
 
 ## v1.2 (unreleased)
 
+- Click to place the SQL cursor, toggle projects and datasets, select tables and highlight values in Results or the table preview. Scroll Explorer, table details and paged results with the mouse wheel.
 - Added statement and selection execution, a centered write confirmation with Cancel selected by default, script estimates and a configurable billing limit.
 - Added job IDs, elapsed time, cancellation, processing statistics and error locations in the editor.
 - Paged results now retain one page per tab. Added a [guided offline demo](docs/v1.2/plan.md#guided-preview).

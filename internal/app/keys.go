@@ -264,6 +264,7 @@ func (m *model) confirmSelection() (tea.Cmd, bool) {
 			return nil, false
 		}
 		m.showInfo = true
+		m.previewRow, m.previewColumn = -1, -1
 		m.infoScroll = 0
 		return m.loadSelectedResource(), true
 	case focusHistory:

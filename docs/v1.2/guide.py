@@ -59,7 +59,48 @@ STEPS = [
      "Q returns to your live preview. B and R let you revisit any step.",
      ["Enter"]),
 ]
-NAMES = {"C-r": "Ctrl+R", "BTab": "Shift+Tab", "NPage": "Page Down",
+MOUSE = "--mouse" in sys.argv
+if MOUSE:
+    STEPS = [
+        ("Open a project", "Click Sandbox Analytics",
+         "Explorer has focus. The triangle points down and events and warehouse appear.",
+         "The guide clicks for you. Click an open project again to collapse it.",
+         ["Click Sandbox Analytics"]),
+        ("Open a dataset", "Click events",
+         "The dataset expands. Look for customers below events.",
+         "The same click loads datasets and tables on demand in a connected workspace.",
+         ["Click events"]),
+        ("Select a table", "Click customers",
+         "The table is highlighted. Its path appears beneath the panels.",
+         "A single click selects the table. Enter opens its details.",
+         ["Click customers"]),
+        ("Scroll table details", "Enter  →  scroll down to Preview",
+         "The details scroll until the preview shows Ada Lovelace.",
+         "The wheel acts on the panel under the pointer.",
+         ["Enter", "Scroll to Preview"]),
+        ("Select a preview value", "Click Ada Lovelace",
+         "The name alone is highlighted in the table preview.",
+         "The table stays open. Esc returns to the workspace.",
+         ["Click Ada Lovelace"]),
+        ("Load sample results", "Esc  →  click Write SQL  →  type pages;  →  Ctrl+R",
+         "The editor takes focus. RESULTS shows rows 1–5 of 1025.",
+         "This offline fixture has five rows per page in the guide.",
+         ["Escape", "Click Write SQL", "=pages;", "C-r"]),
+        ("Select a result cell", "Click Grace Hopper",
+         "The marker moves to row 2. The name cell has a contrasting background.",
+         "The arrow keys continue from the clicked cell.",
+         ["Click Grace Hopper"]),
+        ("Scroll the grid", "Wheel down over Grace Hopper",
+         "The range changes to 6–10 of 1025. The name column stays selected.",
+         "The wheel moves three rows at a time within longer pages and fetches more rows at a page edge.",
+         ["Wheel down"]),
+        ("Place the SQL cursor", "Click the g in pages;",
+         "The editor takes focus. The cursor is on the g, ready to insert text before it.",
+         "Press Q to try the mouse yourself in the watched preview.",
+         ["Click ges;"]),
+    ]
+
+NAMES = {"Click ges;": "Click the g in pages;", "C-r": "Ctrl+R", "BTab": "Shift+Tab", "NPage": "Page Down",
          "PPage": "Page Up", "C-n": "Ctrl+N", "S-Home": "Shift+Home", "Escape": "Esc"}
 
 
@@ -72,7 +113,7 @@ def paint(index, stage):
     width = os.get_terminal_size().columns - 4
     lines = [
         ("1;38;5;215", f"BIGTUI  v1.2    |    {index+1:02} / {len(STEPS)}    {title}    ·    {stage}"),
-        ("1;38;5;117", "Keys      " + keys),
+        ("1;38;5;117", ("Action    " if MOUSE else "Keys      ") + keys),
         ("1;37", "Look for  " + result),
         ("38;5;250", "          " + note),
         ("0", ""),
@@ -96,7 +137,29 @@ def start(lower):
     raise RuntimeError("The offline workspace did not start")
 
 
+def pointer(pane, x, y, button=0):
+    # SGR mouse coordinates are one-based. A wheel event has no release.
+    event = f"\033[<{button};{x};{y}M"
+    if button == 0:
+        event += f"\033[<0;{x};{y}m"
+    tm("send-keys", "-t", pane, "-H", *(f"{b:02x}" for b in event.encode()))
+
+
 def send(pane, key):
+    if key == "Scroll to Preview":
+        for _ in range(25):
+            if "Ada Lovelace" in tm("capture-pane", "-pt", pane):
+                return
+            pointer(pane, 10, 10, 65)
+            time.sleep(.10)
+        raise RuntimeError("The table preview did not appear")
+    if key.startswith("Click ") or key == "Wheel down":
+        label = "Grace Hopper" if key == "Wheel down" else key[6:]
+        for y, line in enumerate(tm("capture-pane", "-pt", pane).splitlines(), 1):
+            if label in line:
+                pointer(pane, line.index(label) + 1, y, 65 if key == "Wheel down" else 0)
+                return
+        raise RuntimeError(f"Cannot find {label} in the offline preview")
     if key.startswith("="):
         # tmux treats a trailing semicolon as its own command separator.
         tm("send-keys", "-t", pane, "-H", *(f"{b:02x}" for b in key[1:].encode()))
@@ -156,7 +219,7 @@ def drive():
 
 if __name__ == "__main__":
     os.chdir(Path(__file__).resolve().parents[2])
-    if sys.argv[1:] == ["--drive"]:
+    if "--drive" in sys.argv:
         drive()
     else:
         subprocess.run(["bash", "scripts/preview.sh", "--detach"], check=True)
@@ -166,10 +229,11 @@ if __name__ == "__main__":
             time.sleep(.5)
         else:
             sys.exit("Check dist/preview/build.log for build errors.")
-        target = "bigtui:v12-guide"
-        if "v12-guide" not in tm("list-windows", "-t", "bigtui", "-F", "#{window_name}").splitlines():
-            tm("new-window", "-d", "-t", "bigtui", "-n", "v12-guide", "-c", os.getcwd(),
-               "exec python3 docs/v1.2/guide.py --drive")
+        name = "v12-mouse" if MOUSE else "v12-guide"
+        target = "bigtui:" + name
+        if name not in tm("list-windows", "-t", "bigtui", "-F", "#{window_name}").splitlines():
+            tm("new-window", "-d", "-t", "bigtui", "-n", name, "-c", os.getcwd(),
+               "exec python3 docs/v1.2/guide.py --drive" + (" --mouse" if MOUSE else ""))
         tm("select-window", "-t", target)
         if sys.stdin.isatty() and not os.environ.get("TMUX"):
             os.execlp("tmux", "tmux", "-L", "bigtui-preview", "attach-session", "-t", "bigtui")

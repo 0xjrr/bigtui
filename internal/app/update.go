@@ -37,8 +37,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case tea.WindowSizeMsg:
 		m.resize(message.Width, message.Height)
 	case tea.MouseMsg:
-		m.handleMouse(message)
-		return nil
+		return m.handleMouse(message)
 	case jobReady:
 		return m.startWait(message)
 	case cancelResult:

@@ -21,6 +21,7 @@ func (m *model) setResult(tabIndex int, result bigquery.Result) {
 	tab := &m.tabs[tabIndex]
 	tab.result = result
 	tab.resultRow, tab.resultColumn = 0, 0
+	tab.resultTop, tab.resultLeft = 0, 0
 	tab.columnWidths = resultColumnWidths(result)
 }
 
@@ -30,6 +31,7 @@ func (m *model) moveResultRow(direction int) {
 		return
 	}
 	tab.resultRow = clamp(tab.resultRow+direction, 0, len(tab.result.Rows)-1)
+	tab.resultTop, _ = visibleResultRows(*tab)
 }
 
 func (m *model) moveResultColumn(direction int) {
@@ -38,6 +40,7 @@ func (m *model) moveResultColumn(direction int) {
 		return
 	}
 	tab.resultColumn = clamp(tab.resultColumn+direction, 0, len(tab.result.Columns)-1)
+	tab.resultLeft, _ = visibleResultColumns(*tab, tab.columnWidths)
 }
 
 func (m model) resultView() string {
@@ -85,8 +88,7 @@ func (m model) renderResults() string {
 		cells := make([]string, 0, len(values))
 		for j, v := range values {
 			w := widths[offset+j]
-			cell := grid.Row([]string{v}, []int{w})
-			cell += strings.Repeat(" ", max(0, w-lipgloss.Width(cell)))
+			cell := grid.Cell(v, w)
 			style := lipgloss.NewStyle()
 			if index%2 == 1 {
 				style = style.Background(theme.Panel)
@@ -125,7 +127,7 @@ func resultColumnWidths(result bigquery.Result) []int {
 func visibleResultColumns(tab queryTab, widths []int) (int, int) {
 	offset := tab.resultColumn
 	usedLeft := widths[offset]
-	for offset > 0 && usedLeft+2+widths[offset-1] <= tab.resultWidth-tab.rowNumberWidth() {
+	for offset > tab.resultLeft && usedLeft+2+widths[offset-1] <= tab.resultWidth-tab.rowNumberWidth() {
 		offset--
 		usedLeft += 2 + widths[offset]
 	}
@@ -136,6 +138,11 @@ func visibleResultColumns(tab queryTab, widths []int) (int, int) {
 		used += widths[end] + 2
 		end++
 	}
+	// A wider viewport (for example after F4) can reveal earlier columns.
+	for end == len(widths) && offset > 0 && used+widths[offset-1] <= available {
+		offset--
+		used += widths[offset] + 2
+	}
 	if end == offset {
 		end++
 	}
@@ -144,10 +151,7 @@ func visibleResultColumns(tab queryTab, widths []int) (int, int) {
 
 func visibleResultRows(tab queryTab) (int, int) {
 	viewport := max(1, tab.resultHeight-2)
-	start := 0
-	if tab.resultRow >= viewport {
-		start = tab.resultRow - viewport + 1
-	}
+	start := clamp(tab.resultTop, max(0, tab.resultRow-viewport+1), min(tab.resultRow, max(0, len(tab.result.Rows)-viewport)))
 	return start, min(len(tab.result.Rows), start+viewport)
 }
 

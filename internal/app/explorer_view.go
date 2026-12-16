@@ -82,7 +82,7 @@ func (m model) projectHeaderRow(index int, item project.Project) projectRow {
 	if name == "" {
 		name = item.ID
 	}
-	return newProjectRow(marker(selected, "  ", "› ")+marker(index < len(m.expanded) && m.expanded[index], "▸ ", "▾ ")+text.Truncate(name, max(8, m.projectPanelWidth()-6)), selected)
+	return newProjectRow(marker(selected, "  ", "› ")+marker(index < len(m.expanded) && m.expanded[index], "▸ ", "▾ ")+text.Truncate(name, max(8, m.projectPanelWidth()-6)), selected, index, -1, -1)
 }
 
 func (m model) datasetRows(projectIndex int, item project.Project) []projectRow {
@@ -91,7 +91,7 @@ func (m model) datasetRows(projectIndex int, item project.Project) []projectRow 
 	}
 	rows := []projectRow{}
 	if m.projectLoading[projectIndex] {
-		rows = append(rows, projectRow{text: theme.Dim("    Loading datasets...")})
+		rows = append(rows, projectRow{project: -1, text: theme.Dim("    Loading datasets...")})
 	}
 	for resourceIndex, resource := range item.Resources {
 		if resource.Kind != "dataset" {
@@ -99,36 +99,36 @@ func (m model) datasetRows(projectIndex int, item project.Project) []projectRow 
 		}
 		selected := projectIndex == m.active && resourceIndex == m.selectedDataset && m.selectedChild < 0
 		line := marker(selected, "    ", "  ▸ ") + marker(m.datasetExpanded(projectIndex, resourceIndex), "▸ ", "▾ ") + text.Truncate(resource.Name, max(8, m.projectPanelWidth()-9))
-		rows = append(rows, newProjectRow(line, selected))
+		rows = append(rows, newProjectRow(line, selected, projectIndex, resourceIndex, -1))
 		rows = append(rows, m.childRows(projectIndex, resourceIndex, resource)...)
 	}
 	return rows
 }
 
 func (m model) childRows(projectIndex, datasetIndex int, dataset project.Resource) []projectRow {
-	if projectIndex != m.active || !m.datasetExpanded(projectIndex, datasetIndex) {
+	if !m.datasetExpanded(projectIndex, datasetIndex) {
 		return nil
 	}
 	rows := []projectRow{}
 	if m.datasetLoading[datasetKey(projectIndex, datasetIndex)] {
-		rows = append(rows, projectRow{text: theme.Dim("        Loading tables...")})
+		rows = append(rows, projectRow{project: -1, text: theme.Dim("        Loading tables...")})
 	}
 	for childIndex, child := range dataset.Children {
-		selected := datasetIndex == m.selectedDataset && childIndex == m.selectedChild
+		selected := projectIndex == m.active && datasetIndex == m.selectedDataset && childIndex == m.selectedChild
 		line := marker(selected, "        ", "      ▸ ") + resourceIcon(child.Kind) + " " + text.Truncate(child.Name, max(6, m.projectPanelWidth()-13))
 		if !selected {
 			line = theme.Dim(line)
 		}
-		rows = append(rows, newProjectRow(line, selected))
+		rows = append(rows, newProjectRow(line, selected, projectIndex, datasetIndex, childIndex))
 	}
 	return rows
 }
 
-func newProjectRow(line string, selected bool) projectRow {
+func newProjectRow(line string, selected bool, project, dataset, child int) projectRow {
 	if selected {
-		return projectRow{text: theme.Selected(line), selected: true}
+		line = theme.Selected(line)
 	}
-	return projectRow{text: line}
+	return projectRow{text: line, selected: selected, project: project, dataset: dataset, child: child}
 }
 
 func selectedRowIndex(rows []projectRow) int {

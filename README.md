@@ -107,7 +107,11 @@ On startup, bigtui checks for Google Application Default Credentials. If none ar
 
 The default screen loads the Google Cloud projects available to the authenticated user and lists them in a fixed-size, scrolling pane. Datasets load when a project is expanded, tables and views load when a dataset is expanded, and table metadata plus five-row previews load only when a resource is inspected. Hidden datasets are excluded by default; focus the projects pane and press `ctrl+h` to show or hide them. This keeps startup responsive for accounts with many projects and tables. If the account has no accessible projects or datasets, the empty state is shown.
 
-Left-click a panel to focus it, or use `tab` and `shift+tab` to move between panels. Clicking changes focus only, keeping the editor cursor and current selections in place. Press `ctrl+r` in the editor to run a query and `?` outside the editor to open the keymap. The query editor suggests projects, datasets, tables, views, columns, and SQL keywords automatically as you type; use up/down to navigate, `enter` to accept, and `esc` to dismiss.
+Left-click a panel to focus it, or use `tab` and `shift+tab` to move between panels.
+
+Click a panel title or border to focus it without moving the selection. Click in SQL to place the cursor. In Explorer, click a project or dataset to expand or collapse it, then click a table or view to select it. Press `Enter` to inspect it. Click a value in Results or in the table preview to highlight it. The mouse wheel scrolls Explorer, table details and Results under the pointer. Scrolling past the end of a results page loads the next one.
+
+Press `ctrl+r` in the editor to run a query and `?` outside the editor to open the keymap. The query editor suggests projects, datasets, tables, views, columns, and SQL keywords automatically as you type; use up/down to navigate, `enter` to accept, and `esc` to dismiss.
 
 For UI testing without relying on BigQuery resources, start with the fixture catalog:
 
@@ -119,7 +123,7 @@ Offline mode skips authentication and never contacts BigQuery. Try `SELECT 1` fo
 
 ### Query controls in v1.2
 
-Run `python3 docs/v1.2/guide.py` for a [self-paced offline walkthrough](docs/v1.2/plan.md#guided-preview). The lower pane explains each action and waits for **N** to advance or **R** to replay.
+Run `python3 docs/v1.2/guide.py` for a [self-paced offline walkthrough](docs/v1.2/plan.md#guided-preview). Add `--mouse` for the [nine-step mouse guide](docs/v1.2/plan.md#mouse-walkthrough). The lower pane explains each action and waits for **N** to advance or **R** to replay.
 
 | Key | Action |
 | --- | --- |

@@ -28,6 +28,7 @@ type cancelResult struct {
 type elapsed struct{ tabID, history int }
 
 type pageResult struct {
+	wheel          int
 	tabID, history int
 	result         bigquery.Result
 	err            error
@@ -153,6 +154,10 @@ func readPage(job bigquery.Job, start uint64, size int) (bigquery.Result, error)
 }
 
 func (m *model) page(delta int) tea.Cmd {
+	return m.fetchPage(delta, false)
+}
+
+func (m *model) fetchPage(delta int, wheel bool) tea.Cmd {
 	t := m.activeQueryTab()
 	if t.running() || t.paging || t.job == nil || len(t.history) == 0 || t.history[len(t.history)-1].status != "done" {
 		return nil
@@ -168,7 +173,11 @@ func (m *model) page(delta int) tea.Cmd {
 	m.status = "Loading results…"
 	return func() tea.Msg {
 		r, err := readPage(job, uint64(start), size)
-		return pageResult{id, index, r, err}
+		msg := pageResult{tabID: id, history: index, result: r, err: err}
+		if wheel {
+			msg.wheel = delta
+		}
+		return msg
 	}
 }
 
@@ -181,7 +190,17 @@ func (m *model) applyPage(msg pageResult) {
 	if msg.err == nil {
 		m.tabs[i].firstPageFailed = false
 		m.tabs[i].history[msg.history].rows = msg.result.Total
+		t := &m.tabs[i]
+		column, left := t.resultColumn, t.resultLeft
 		m.setResult(i, msg.result)
+		if msg.wheel != 0 && len(t.columnWidths) > 0 {
+			t.resultColumn = min(column, len(t.columnWidths)-1)
+			t.resultLeft = min(left, t.resultColumn)
+			if msg.wheel < 0 {
+				t.resultRow = max(0, len(t.result.Rows)-1)
+				t.resultTop, _ = visibleResultRows(*t)
+			}
+		}
 	}
 	if i != m.activeTab {
 		return

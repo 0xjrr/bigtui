@@ -53,6 +53,8 @@ type queryTab struct {
 	history            []runRecord
 	historyCursor      int
 	result             bigquery.Result
+	resultTop          int
+	resultLeft         int
 	resultRow          int
 	resultColumn       int
 }
@@ -69,8 +71,9 @@ type searchResult struct {
 }
 
 type projectRow struct {
-	text     string
-	selected bool
+	project, dataset, child int
+	text                    string
+	selected                bool
 }
 
 type Options struct {
@@ -106,6 +109,8 @@ type model struct {
 	expandedDataset    map[string]bool
 	showInfo           bool
 	infoScroll         int
+	previewRow         int
+	previewColumn      int
 	searchOpen         bool
 	searchInput        textinput.Model
 	searchResults      []searchResult
@@ -175,6 +180,7 @@ func initialModelWithProjectsAndLoader(client bigquery.Client, projects []projec
 	return model{
 		client:          client,
 		pageSize:        100,
+		previewRow:      -1,
 		loader:          loader,
 		projects:        projects,
 		focus:           focusEditor,
