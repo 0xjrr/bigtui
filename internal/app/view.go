@@ -18,6 +18,9 @@ func (m model) View() string {
 	switch {
 	case m.width == 0:
 		return "Starting bigtui..."
+	case m.write.start != nil:
+		view, _, _ := m.writeView()
+		return view
 	case m.prompt != "":
 		return m.promptView()
 	case m.showInfo:

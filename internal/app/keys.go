@@ -7,6 +7,8 @@ import (
 func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	key := msg.String()
 	switch {
+	case m.write.start != nil:
+		return m.writeKey(key), true
 	case m.prompt != "":
 		return m.promptKey(msg), true
 	case m.searchOpen:

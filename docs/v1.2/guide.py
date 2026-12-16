@@ -51,13 +51,13 @@ STEPS = [
      "Replay with R to watch it again. The guide sends F6 after a few seconds.",
      ["C-n", "=slow", "C-r", "C-r", "F6"]),
     ("Pause before a write", "Ctrl+N  →  type DROP TABLE demo;  →  Ctrl+R",
-     "The prompt names sandbox-analytics and asks for RUN. The statement has not been submitted.",
-     "This is an isolated offline example. The next step dismisses the prompt.",
+     "The centered dialog shows Run and Cancel. The arrow marks Cancel as the default.",
+     "Tab or the arrow keys change the choice. The next step presses Enter without moving.",
      ["C-n", "=DROP TABLE demo;", "C-r"]),
-    ("Dismiss the write", "Esc",
-     "The SQL stays in the editor and RESULTS is empty. There is no new job in this tab.",
+    ("Cancel by default", "Enter",
+     "The status says Query not submitted. The SQL stays in the editor and the history is empty.",
      "Q returns to your live preview. B and R let you revisit any step.",
-     ["Escape"]),
+     ["Enter"]),
 ]
 NAMES = {"C-r": "Ctrl+R", "BTab": "Shift+Tab", "NPage": "Page Down",
          "PPage": "Page Up", "C-n": "Ctrl+N", "S-Home": "Shift+Home", "Escape": "Esc"}

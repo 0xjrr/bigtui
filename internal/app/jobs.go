@@ -84,13 +84,7 @@ func (m *model) execute(mode string) tea.Cmd {
 		return m.runQuery(t.historyCursor)
 	}
 	if sqlparse.Destructive(sql) {
-		m.ask("Write operation on "+m.billingProjectID()+" · type RUN to confirm", "", func(m *model, s string) tea.Cmd {
-			if s == "RUN" {
-				return start(m)
-			}
-			m.status = "Query not submitted"
-			return nil
-		})
+		m.write = writeConfirmation{start: start}
 		return nil
 	}
 	return start(m)

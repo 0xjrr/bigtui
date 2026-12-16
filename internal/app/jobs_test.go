@@ -9,6 +9,7 @@ import (
 	"github.com/0xjrr/bigtui/internal/project"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func demoModel(sql string) model {
@@ -103,16 +104,17 @@ func TestCancellationBeforeAndAfterSubmission(t *testing.T) {
 func TestConfirmationAndLimit(t *testing.T) {
 	m := demoModel("DELETE FROM t WHERE true")
 	tab := m.activeQueryTab()
-	if m.execute("script") != nil || !strings.Contains(m.prompt, m.billingProjectID()) {
-		t.Fatal(m.prompt)
+	if m.execute("script") != nil || !strings.Contains(m.View(), m.billingProjectID()) {
+		t.Fatal(m.View())
 	}
-	m.promptKey(tea.KeyMsg{Type: tea.KeyEsc})
+	m.update(tea.KeyMsg{Type: tea.KeyLeft})
+	m.update(tea.KeyMsg{Type: tea.KeyEsc})
 	if len(tab.history) != 0 {
 		t.Fatal("submitted after escape")
 	}
 	m.execute("script")
-	m.input.SetValue("RUN")
-	finishDemo(&m, m.promptKey(tea.KeyMsg{Type: tea.KeyEnter}))
+	m.update(tea.KeyMsg{Type: tea.KeyTab})
+	finishDemo(&m, m.update(tea.KeyMsg{Type: tea.KeyEnter}))
 	if len(tab.history) != 1 || tab.history[0].status != "done" {
 		t.Fatal(m.status)
 	}
@@ -189,5 +191,77 @@ func TestFirstPageFailureRetriesOnlyTheRead(t *testing.T) {
 	m.update(m.page(1)())
 	if tab.firstPageFailed || tab.result.Total != 1025 || tab.result.Offset != 0 || len(tab.history) != 1 || tab.history[0].jobID != ready.job.ID() {
 		t.Fatal("failed to retrieve original results")
+	}
+}
+
+func TestWriteDefaultsToCancelOnEveryOpen(t *testing.T) {
+	m := demoModel("DROP TABLE demo;")
+	key := func(k tea.KeyType) tea.Cmd { return m.update(tea.KeyMsg{Type: k}) }
+	for _, keys := range [][]tea.KeyType{
+		{tea.KeyEnter},
+		{tea.KeyLeft, tea.KeyEsc},
+		{tea.KeyEnter},
+		{tea.KeyShiftTab, tea.KeyRight, tea.KeyEnter},
+		{tea.KeyTab, tea.KeyTab, tea.KeyEnter},
+	} {
+		key(tea.KeyCtrlR)
+		if !strings.Contains(ansi.Strip(m.View()), "▸ Cancel") {
+			t.Fatal("Cancel must have focus when the dialog opens")
+		}
+		for _, k := range keys {
+			if key(k) != nil {
+				t.Fatalf("unexpected command for %v", keys)
+			}
+		}
+		if m.write.start != nil || len(m.tabs[0].history) != 0 || m.tabs[0].editor.Value() != "DROP TABLE demo;" || m.status != "Query not submitted" {
+			t.Fatalf("unexpected cancellation state for %v", keys)
+		}
+	}
+}
+
+func TestWriteDialogCenteredAndClickableAfterResize(t *testing.T) {
+	m := demoModel("DROP TABLE demo;")
+	m.execute("script")
+	for _, size := range [][2]int{{80, 24}, {163, 31}, {100, 30}, {120, 40}, {140, 40}, {160, 50}, {42, 16}} {
+		w, h := size[0], size[1]
+		m.resize(w, h)
+		view := ansi.Strip(m.View())
+		rows := strings.Split(view, "\n")
+		if lipgloss.Width(view) != w || len(rows) != h {
+			t.Fatalf("wrong size for %v", size)
+		}
+		top, bottom, buttons := -1, -1, -1
+		for y, line := range rows {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			if top < 0 {
+				top = y
+			}
+			bottom = y
+			if strings.Contains(line, "▸ Cancel") {
+				buttons = y
+			}
+		}
+		if top < 0 || buttons < 0 || !strings.Contains(rows[buttons], "Run") {
+			t.Fatalf("missing dialog at %v\n%s", size, view)
+		}
+		left := strings.Index(rows[top], "╭")
+		if left != (w-lipgloss.Width(strings.TrimSpace(rows[top])))/2 || top != (h-(bottom-top+1))/2 {
+			t.Fatalf("off-center at %v", size)
+		}
+		// Use the rendered coordinates, independent of the hit testing code.
+		for _, label := range []string{"Run", "Cancel"} {
+			line := ansi.Strip(strings.Split(m.View(), "\n")[buttons])
+			x := lipgloss.Width(line[:strings.Index(line, label)])
+			m = clickPanel(m, x, buttons)
+			if !strings.Contains(ansi.Strip(m.View()), "▸ "+label) || len(m.tabs[0].history) != 0 {
+				t.Fatalf("click %s at %v", label, size)
+			}
+		}
+		m = clickPanel(m, 1, 5)
+		if m.focus != focusEditor || m.write.run || m.write.start == nil {
+			t.Fatal("click leaked through dialog")
+		}
 	}
 }

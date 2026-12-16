@@ -82,6 +82,7 @@ type model struct {
 	pageSize int
 	maxBytes int64
 	panels
+	write              writeConfirmation
 	prompt             string
 	input              textinput.Model
 	submit             func(*model, string) tea.Cmd

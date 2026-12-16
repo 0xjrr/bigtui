@@ -38,8 +38,8 @@ The lower pane drives the app. Each step shows the keys, performs the action and
 | 8 | Ctrl+N, `large`, Ctrl+R | The 5.0 TB estimate exceeds the maximum. |
 | 9 | Ctrl+N, `SELECT 1;`, Enter, `error`, Shift+Home, F8 | The editor locates the simulated error on line two. |
 | 10 | Ctrl+N, `slow`, Ctrl+R twice, wait, F6 | One job runs, blocks the duplicate and confirms cancellation. |
-| 11 | Ctrl+N, `DROP TABLE demo;`, Ctrl+R | A prompt asks for RUN before any write. |
-| 12 | Esc | The prompt closes with no job in the tab. |
+| 11 | Ctrl+N, `DROP TABLE demo;`, Ctrl+R | A centered dialog offers Run and Cancel. Cancel is selected. |
+| 12 | Enter | The dialog closes. Query not submitted appears and history stays empty. |
 
 ## Local verification
 

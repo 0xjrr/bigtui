@@ -130,7 +130,7 @@ Run `python3 docs/v1.2/guide.py` for a [self-paced offline walkthrough](docs/v1.
 | F7 | Change the maximum bytes billed for future runs across all tabs. Enter zero for the project default. |
 | Page Up / Page Down | Fetch the previous or next page with Results focused. |
 
-The header shows the billing project and limit. The dry run estimates the **whole script** after editing. The same byte limit applies to the actual SQL submitted in any run mode. Detected writes require typing `RUN`. Esc dismisses the prompt. The local statement scanner is a convenience for common GoogleSQL syntax. Check the SQL before running it.
+The header shows the billing project and limit. The dry run estimates the **whole script** after editing. The same byte limit applies to the actual SQL submitted in any run mode. The write confirmation opens with **Cancel** selected. Press Enter or Esc to cancel. To submit, select **Run** with Tab, the left arrow or a click, then press Enter. The local statement scanner is a convenience for common GoogleSQL syntax. Check the SQL before running it.
 
 Set initial options with `--max-bytes-billed` (default 0) and `--page-size` (default 100, range 1–10,000). Each tab retains one result page. A failed page read can be retried without running the query again. The app waits up to 30 minutes for a job, then requests cancellation. A timeout leaves the remote outcome uncertain.
 

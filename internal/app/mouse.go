@@ -11,6 +11,17 @@ func (m *model) handleMouse(msg tea.MouseMsg) {
 	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft {
 		return
 	}
+	if m.write.start != nil {
+		_, run, cancel := m.writeView()
+		point := image.Pt(msg.X, msg.Y)
+		switch {
+		case point.In(run):
+			m.write.run = true
+		case point.In(cancel):
+			m.write.run = false
+		}
+		return
+	}
 	if m.prompt != "" || m.showInfo || m.searchOpen || m.showHelp || !image.Pt(msg.X, msg.Y).In(image.Rect(0, 0, m.width, m.height)) {
 		return
 	}
