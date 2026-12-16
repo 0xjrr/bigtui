@@ -1,15 +1,18 @@
 package app
 
 import (
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/project"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func (m model) projectView() string {
 	box := theme.Box(m.focus == focusProjects).Padding(1).Width(m.projectPanelWidth()).Height(m.explorerPanelHeight())
 	if len(m.projects) == 0 {
+		if m.status == "Loading projects..." {
+			return box.Render(theme.Dim(m.status))
+		}
 		return box.Render(lipgloss.JoinVertical(lipgloss.Left,
 			theme.Dim("No projects connected."),
 			"",
@@ -21,13 +24,13 @@ func (m model) projectView() string {
 	end := min(len(rows), start+m.explorerViewportRows())
 	lines := make([]string, 0, end-start)
 	for _, row := range rows[start:end] {
-		lines = append(lines, row.text)
+		lines = append(lines, text.Truncate(row.text, m.projectPanelWidth()-2))
 	}
 	return box.Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
 }
 
 func (m model) explorerPanelHeight() int {
-	return max(10, m.height-15)
+	return m.layout().sideHeight
 }
 
 func (m model) explorerViewportRows() int {
@@ -79,7 +82,7 @@ func (m model) projectHeaderRow(index int, item project.Project) projectRow {
 	if name == "" {
 		name = item.ID
 	}
-	return newProjectRow(marker(selected, "  ", "▸ ")+text.Truncate(name, max(8, m.projectPanelWidth()-6)), selected)
+	return newProjectRow(marker(selected, "  ", "› ")+marker(index < len(m.expanded) && m.expanded[index], "▸ ", "▾ ")+text.Truncate(name, max(8, m.projectPanelWidth()-6)), selected)
 }
 
 func (m model) datasetRows(projectIndex int, item project.Project) []projectRow {
@@ -95,7 +98,7 @@ func (m model) datasetRows(projectIndex int, item project.Project) []projectRow 
 			continue
 		}
 		selected := projectIndex == m.active && resourceIndex == m.selectedDataset && m.selectedChild < 0
-		line := marker(selected, "    ", "  ▸ ") + resourceIcon(resource.Kind) + " " + text.Truncate(resource.Name, max(8, m.projectPanelWidth()-9))
+		line := marker(selected, "    ", "  ▸ ") + marker(m.datasetExpanded(projectIndex, resourceIndex), "▸ ", "▾ ") + text.Truncate(resource.Name, max(8, m.projectPanelWidth()-9))
 		rows = append(rows, newProjectRow(line, selected))
 		rows = append(rows, m.childRows(projectIndex, resourceIndex, resource)...)
 	}

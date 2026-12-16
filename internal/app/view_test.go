@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/completion"
 	"github.com/0xjrr/bigtui/internal/project"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestViewWaitsForTheFirstWindowSize(t *testing.T) {
@@ -105,67 +105,36 @@ func TestProjectPaneUsesQuarterTerminalWidth(t *testing.T) {
 	}
 }
 
-func TestShortcutFocusDoesNotResizeWorkspace(t *testing.T) {
-	state, _ := send(newModel(), tea.WindowSizeMsg{Width: 120, Height: 40})
-	initialHeight := lipgloss.Height(state.View())
-	if initialHeight > state.height {
-		t.Fatalf("workspace exceeds terminal height: %d > %d", initialHeight, state.height)
-	}
-	for index := 0; index < 3; index++ {
-		state, _ = press(state, tea.KeyTab)
-	}
-	if state.focus != focusShortcuts {
-		t.Fatalf("expected shortcut focus, got %s", focusLabel(state.focus))
-	}
-	if got := lipgloss.Height(state.View()); got != initialHeight {
-		t.Fatalf("shortcut focus changed workspace height from %d to %d", initialHeight, got)
-	}
-}
-
-func TestWorkspaceFitsWhenTerminalNarrows(t *testing.T) {
-	state := newMockModel()
-	for _, width := range []int{120, 100, 80} {
-		state, _ = send(state, tea.WindowSizeMsg{Width: width, Height: 40})
-		workspace := lipgloss.JoinHorizontal(lipgloss.Top, state.projectView(), "  ", state.editorView(), "  ", state.historyView())
-		if got := lipgloss.Width(workspace); got > width || lipgloss.Width(state.shortcutView()) > width {
-			t.Fatalf("workspace controls exceed terminal width %d: workspace=%d footer=%d", width, got, lipgloss.Width(state.shortcutView()))
+func TestResponsiveLayout(t *testing.T) {
+	m := newMockModel()
+	for _, width := range []int{160, 140, 139, 120, 100, 99, 80} {
+		m.resize(width, 24)
+		m.setResult(0, bigqueryResult())
+		v, b := m.workspaceView()
+		if lipgloss.Width(v) > width || lipgloss.Height(v) > 24 || lipgloss.Height(m.shortcutView()) != 1 {
+			t.Fatalf("%dx24: %dx%d", width, lipgloss.Width(v), lipgloss.Height(v))
 		}
-		state.setResult(0, bigqueryResult())
-		workspace = lipgloss.JoinHorizontal(lipgloss.Top, state.projectView(), "  ", state.editorView(), "  ", state.historyView())
-		if got := lipgloss.Width(workspace); got > width {
-			t.Fatalf("results expanded workspace beyond terminal width %d: rendered %d", width, got)
+		if b.panels[focusProjects].Empty() != (width < 100) || b.panels[focusHistory].Empty() != (width < 140) {
+			t.Fatalf("incorrect panel visibility at %d", width)
 		}
-	}
-}
-
-func TestShortcutLabelsShrinkWithTerminalWidth(t *testing.T) {
-	widths := []int{160, 120, 80}
-	previous := 0
-	for _, width := range widths {
-		length := len(tabShortcutLabel(width))
-		if previous != 0 && length >= previous {
-			t.Fatalf("tab shortcuts did not shrink at width %d: %d >= %d", width, length, previous)
+		if width < 100 && b.panels[focusEditor].Dx() != width {
+			t.Fatal("expected full width editor")
 		}
-		previous = length
-	}
-	for _, current := range []focus{focusProjects, focusResults, focusEditor} {
-		if len(contextShortcutLabel(current, 80)) >= len(contextShortcutLabel(current, 160)) {
-			t.Fatalf("%s shortcuts did not shrink on narrow terminals", focusLabel(current))
+		for i := 0; i < 5; i++ {
+			m, _ = press(m, tea.KeyTab)
+			if !m.layout().visible(m.focus) {
+				t.Fatal("focused hidden panel")
+			}
 		}
-	}
-	if contextShortcutLabel(focusHistory, 80) != focusShortcutsLabel(focusHistory) {
-		t.Fatal("panels without a compact label should keep the full one")
 	}
 }
 
 func TestFocusLabelsCoverEveryPanel(t *testing.T) {
-	for _, current := range []focus{focusProjects, focusEditor, focusResults, focusHistory, focusShortcuts} {
+	for _, current := range []focus{focusProjects, focusEditor, focusResults, focusHistory} {
 		if focusLabel(current) == "" || focusLabel(current) == "UNKNOWN" {
 			t.Fatalf("missing focus label for %d", current)
 		}
-		if focusShortcutsLabel(current) == "" {
-			t.Fatalf("missing shortcut label for %s", focusLabel(current))
-		}
+
 	}
 	if focusLabel(focus(42)) != "UNKNOWN" {
 		t.Fatalf("unexpected label for an unknown focus: %q", focusLabel(focus(42)))

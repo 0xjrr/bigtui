@@ -8,10 +8,10 @@ import (
 )
 
 func Truncate(value string, width int) string {
-	if width < 4 || len(value) <= width {
+	if width < 4 || lipgloss.Width(value) <= width {
 		return value
 	}
-	return value[:width-3] + "..."
+	return ansi.Truncate(value, width, "...")
 }
 
 func Wrap(value string, width int) []string {

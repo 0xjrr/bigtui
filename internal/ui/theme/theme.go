@@ -2,12 +2,15 @@ package theme
 
 import "github.com/charmbracelet/lipgloss"
 
-const (
-	Accent = lipgloss.Color("#f4b860")
-	Ink    = lipgloss.Color("#eef0f2")
-	Muted  = lipgloss.Color("#89919a")
-	Panel  = lipgloss.Color("#20262b")
-	Border = lipgloss.Color("#3a444c")
+var (
+	Keyword = lipgloss.Color("#8ec9ff")
+	Literal = lipgloss.Color("#8bd5b5")
+	Error   = lipgloss.Color("#ff8787")
+	Accent  = lipgloss.Color("#f4b860")
+	Ink     = lipgloss.Color("#eef0f2")
+	Muted   = lipgloss.Color("#89919a")
+	Panel   = lipgloss.Color("#20262b")
+	Border  = lipgloss.Color("#3a444c")
 )
 
 func Title(value string) string {

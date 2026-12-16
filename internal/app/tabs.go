@@ -3,27 +3,21 @@ package app
 import (
 	"time"
 
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/bubbles/textarea"
 	"github.com/0xjrr/bigtui/internal/naming"
 )
 
 func newQueryTab(title, sql string) queryTab {
-	editor := textarea.New()
-	editor.Placeholder = "Write SQL..."
+	editor := editor{width: 72, height: 7}
 	editor.SetValue(sql)
-	editor.Prompt = "  "
-	editor.CharLimit = 10000
-	editor.ShowLineNumbers = true
-	editor.SetHeight(7)
-	results := table.New(table.WithColumns([]table.Column{{Title: "Result", Width: 22}}), table.WithFocused(false))
-	return queryTab{title: title, editor: editor, results: results}
+	return queryTab{title: title, editor: editor}
 }
 
 func (m *model) addTab() {
 	title := naming.RandomCity()
 	m.tabs = append(m.tabs, newQueryTab(title, ""))
 	m.activeTab = len(m.tabs) - 1
+	m.lastTabID++
+	m.activeQueryTab().id = m.lastTabID
 	m.resizeTab(m.activeTab)
 	m.applyFocus()
 	m.status = "Opened " + title
@@ -34,8 +28,11 @@ func (m *model) closeTab() {
 		m.status = "Cannot close the last tab."
 		return
 	}
+	m.activeQueryTab().invalidateAnalysis()
 	closed := m.tabs[m.activeTab].title
-	m.tabs = append(m.tabs[:m.activeTab], m.tabs[m.activeTab+1:]...)
+	copy(m.tabs[m.activeTab:], m.tabs[m.activeTab+1:])
+	m.tabs[len(m.tabs)-1] = queryTab{}
+	m.tabs = m.tabs[:len(m.tabs)-1]
 	m.activeTab = min(m.activeTab, len(m.tabs)-1)
 	m.applyFocus()
 	m.status = "Closed " + closed
@@ -54,22 +51,20 @@ func (m *model) resizeTab(index int) {
 	if index < 0 || index >= len(m.tabs) {
 		return
 	}
-	contentWidth := max(10, m.width-m.projectPanelWidth()-m.historyPanelWidth()-m.layoutReserve())
-	m.tabs[index].editor.SetWidth(contentWidth)
-	m.tabs[index].results.SetWidth(contentWidth)
-	m.resizeResultColumns(index)
-	m.tabs[index].results.SetHeight(max(3, m.height-23))
+	l := m.layout()
+	tab := &m.tabs[index]
+	tab.editor.width = l.width
+	tab.editor.height = l.editorHeight
+	tab.resultWidth, tab.resultHeight = l.width, l.resultHeight
 }
 
-func (m model) layoutReserve() int {
-	switch {
-	case m.width < 90:
-		return 29
-	case m.width < 110:
-		return 19
-	default:
-		return 14
+func (m model) tabIndex(id int) int {
+	for i := range m.tabs {
+		if m.tabs[i].id == id {
+			return i
+		}
 	}
+	return -1
 }
 
 func (m *model) recordQuery() int {

@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/ui/grid"
-	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/lipgloss"
 )
 
 const (
@@ -19,31 +17,10 @@ const (
 )
 
 func (m *model) setResult(tabIndex int, result bigquery.Result) {
-	m.tabs[tabIndex].result = result
-	width := max(6, (m.tabs[tabIndex].results.Width()-2*max(0, len(result.Columns)-1))/max(1, len(result.Columns)))
-	columns := make([]table.Column, len(result.Columns))
-	for index, column := range result.Columns {
-		columns[index] = table.Column{Title: text.Truncate(column, width), Width: width}
-	}
-	rows := make([]table.Row, len(result.Rows))
-	for index, row := range result.Rows {
-		rows[index] = table.Row(row.Values)
-	}
-	m.tabs[tabIndex].results.SetColumns(columns)
-	m.tabs[tabIndex].results.SetRows(rows)
-	m.resizeResultColumns(tabIndex)
-}
-
-func (m *model) resizeResultColumns(tabIndex int) {
-	columns := m.tabs[tabIndex].results.Columns()
-	if len(columns) == 0 {
-		return
-	}
-	width := max(6, (m.tabs[tabIndex].results.Width()-2*max(0, len(columns)-1))/len(columns))
-	for index := range columns {
-		columns[index].Width = width
-	}
-	m.tabs[tabIndex].results.SetColumns(columns)
+	tab := &m.tabs[tabIndex]
+	tab.result = result
+	tab.resultRow, tab.resultColumn = 0, 0
+	tab.columnWidths = resultColumnWidths(result)
 }
 
 func (m *model) moveResultRow(direction int) {
@@ -60,22 +37,21 @@ func (m *model) moveResultColumn(direction int) {
 		return
 	}
 	tab.resultColumn = clamp(tab.resultColumn+direction, 0, len(tab.result.Columns)-1)
-	tab.resultOffset = tab.resultColumn
 }
 
 func (m model) resultView() string {
-	height := max(3, m.tabs[m.activeTab].results.Height())
-	width := max(10, m.tabs[m.activeTab].results.Width())
+	height := max(3, m.tabs[m.activeTab].resultHeight)
+	width := max(10, m.tabs[m.activeTab].resultWidth)
 	box := theme.Box(m.focus == focusResults).Width(width).Height(height).Render(m.renderResults())
-	return lipgloss.JoinVertical(lipgloss.Left, theme.Title("RESULTS"), box)
+	return lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusResults), box)
 }
 
 func (m model) renderResults() string {
 	tab := m.tabs[m.activeTab]
 	if len(tab.result.Columns) == 0 {
-		return "Result"
+		return theme.Dim("  Run SQL to see results here")
 	}
-	widths := resultColumnWidths(tab.result)
+	widths := tab.columnWidths
 	offset, end := visibleResultColumns(tab, widths)
 	padding := strings.Repeat(" ", rowNumberWidth)
 	lines := []string{
@@ -85,10 +61,25 @@ func (m model) renderResults() string {
 	start, stop := visibleResultRows(tab)
 	for index := start; index < stop; index++ {
 		values := grid.Window(tab.result.Rows[index].Values, offset, end)
-		line := fmt.Sprintf("%4d ", index+1) + grid.Row(values, widths[offset:end])
-		if tab.resultRow == index {
-			line = theme.Emphasis(line)
+		selected := tab.resultRow == index
+		cells := make([]string, 0, len(values))
+		for j, v := range values {
+			w := widths[offset+j]
+			cell := grid.Row([]string{v}, []int{w})
+			cell += strings.Repeat(" ", max(0, w-lipgloss.Width(cell)))
+			style := lipgloss.NewStyle()
+			if index%2 == 1 {
+				style = style.Background(theme.Panel)
+			}
+			if selected {
+				style = style.Foreground(theme.Accent)
+				if j+offset == tab.resultColumn {
+					style = style.Reverse(true).Bold(true)
+				}
+			}
+			cells = append(cells, style.Render(cell))
 		}
+		line := fmt.Sprintf("%s%3d ", marker(selected, " ", "›"), index+1) + strings.Join(cells, "  ")
 		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
@@ -97,23 +88,31 @@ func (m model) renderResults() string {
 func resultColumnWidths(result bigquery.Result) []int {
 	widths := make([]int, len(result.Columns))
 	for index, column := range result.Columns {
-		widths[index] = max(resultColumnMinWidth, min(resultColumnMaxWidth, len(column)))
+		widths[index] = max(resultColumnMinWidth, min(resultColumnMaxWidth, lipgloss.Width(column)))
 		for _, row := range result.Rows {
+			if widths[index] == resultColumnMaxWidth {
+				break
+			}
 			if index >= len(row.Values) {
 				continue
 			}
-			widths[index] = max(widths[index], min(resultColumnMaxWidth, len(row.Values[index])))
+			widths[index] = max(widths[index], min(resultColumnMaxWidth, lipgloss.Width(row.Values[index])))
 		}
 	}
 	return widths
 }
 
 func visibleResultColumns(tab queryTab, widths []int) (int, int) {
-	offset := max(tab.resultOffset, tab.resultColumn)
-	available := tab.results.Width() - rowNumberWidth
+	offset := tab.resultColumn
+	usedLeft := widths[offset]
+	for offset > 0 && usedLeft+2+widths[offset-1] <= tab.resultWidth-rowNumberWidth {
+		offset--
+		usedLeft += 2 + widths[offset]
+	}
+	available := tab.resultWidth - rowNumberWidth
 	used := 0
 	end := offset
-	for end < len(widths) && used+widths[end]+2 <= available {
+	for end < len(widths) && used+widths[end] <= available {
 		used += widths[end] + 2
 		end++
 	}
@@ -124,7 +123,7 @@ func visibleResultColumns(tab queryTab, widths []int) (int, int) {
 }
 
 func visibleResultRows(tab queryTab) (int, int) {
-	viewport := max(1, tab.results.Height()-2)
+	viewport := max(1, tab.resultHeight-2)
 	start := 0
 	if tab.resultRow >= viewport {
 		start = tab.resultRow - viewport + 1

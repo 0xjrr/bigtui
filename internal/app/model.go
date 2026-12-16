@@ -1,17 +1,17 @@
 package app
 
 import (
+	"context"
 	"os"
 	"time"
 
-	"github.com/charmbracelet/bubbles/table"
-	"github.com/charmbracelet/bubbles/textarea"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/completion"
 	"github.com/0xjrr/bigtui/internal/naming"
 	"github.com/0xjrr/bigtui/internal/project"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 type focus int
@@ -21,9 +21,7 @@ const (
 	focusEditor
 	focusResults
 	focusHistory
-	focusShortcuts
-
-	focusCount = 5
+	focusCount
 )
 
 type runRecord struct {
@@ -34,15 +32,22 @@ type runRecord struct {
 }
 
 type queryTab struct {
-	title         string
-	editor        textarea.Model
-	results       table.Model
-	history       []runRecord
-	historyCursor int
-	result        bigquery.Result
-	resultRow     int
-	resultColumn  int
-	resultOffset  int
+	id             int
+	validation     string
+	analysisSQL    string
+	revision       uint64
+	cancelAnalysis context.CancelFunc
+	title          string
+	renamed        bool
+	editor         editor
+	resultWidth    int
+	resultHeight   int
+	columnWidths   []int
+	history        []runRecord
+	historyCursor  int
+	result         bigquery.Result
+	resultRow      int
+	resultColumn   int
 }
 
 type searchResult struct {
@@ -62,6 +67,10 @@ type projectRow struct {
 }
 
 type model struct {
+	panels
+	prompt             string
+	input              textinput.Model
+	submit             func(*model, string) tea.Cmd
 	client             bigquery.Client
 	loader             project.CatalogLoader
 	projects           []project.Project
@@ -71,7 +80,7 @@ type model struct {
 	tabs               []queryTab
 	activeTab          int
 	status             string
-	validation         string
+	lastTabID          int
 	width              int
 	height             int
 	showHelp           bool
@@ -118,7 +127,8 @@ func NewWithLoader(client bigquery.Client, loader project.CatalogLoader) *tea.Pr
 }
 
 func NewWithProjectsAndLoader(client bigquery.Client, projects []project.Project, loader project.CatalogLoader) *tea.Program {
-	return tea.NewProgram(initialModelWithProjectsAndLoader(client, projects, loader), tea.WithAltScreen())
+	return tea.NewProgram(initialModelWithProjectsAndLoader(client, projects, loader),
+		tea.WithAltScreen(), tea.WithMouseCellMotion())
 }
 
 func initialModel(client bigquery.Client) model {
@@ -161,9 +171,9 @@ func initialModelWithProjectsAndLoader(client bigquery.Client, projects []projec
 
 func (m model) Init() tea.Cmd {
 	if m.catalogPending() {
-		return tea.Batch(textarea.Blink, m.loadProjects())
+		return m.loadProjects()
 	}
-	return textarea.Blink
+	return nil
 }
 
 func (m model) catalogPending() bool {
@@ -178,12 +188,10 @@ func (m *model) applyFocus() {
 	m.closeCompletion()
 	for index := range m.tabs {
 		m.tabs[index].editor.Blur()
-		m.tabs[index].results.Blur()
 	}
 	if m.focus == focusEditor {
 		m.tabs[m.activeTab].editor.Focus()
 	}
-	m.tabs[m.activeTab].results.SetCursor(0)
 }
 
 func (m model) billingProjectID() string {

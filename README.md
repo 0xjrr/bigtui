@@ -2,6 +2,12 @@
 
 A keyboard-first terminal workspace for querying BigQuery across projects, built with Go and Charm.
 
+![Offline BigQuery workspace](docs/v1.1/workspace.svg)
+
+[Compact terminal](docs/v1.1/compact.svg) · [Offline recording](docs/v1.1/demo.cast) (play with `asciinema play docs/v1.1/demo.cast`)
+
+F1 opens help. F2 names a tab. F4 expands results. Toggle Explorer and History with F9 and F10, and use Alt+- or Alt+= to resize a focused side panel. Tab cycles through visible panels. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
+
 ## Install
 
 The latest production release is [v1.0.0](https://github.com/0xjrr/bigtui/releases/latest). Release binaries are standalone; Go is not required to run them.
@@ -89,7 +95,7 @@ go install github.com/0xjrr/bigtui/cmd/bigtui@v1.0.0
 
 Every release includes checksums in `checksums.txt`. Verify downloaded files with `sha256sum` before installing them.
 
-Regardless of installation method, bigtui requires Google Application Default Credentials and BigQuery access. The `gcloud` CLI is needed only when credentials have not already been configured.
+For live BigQuery access, bigtui requires Google Application Default Credentials and BigQuery access. The `gcloud` CLI is needed only when credentials have not already been configured.
 
 ## Run
 
@@ -99,7 +105,9 @@ go run ./cmd/bigtui
 
 On startup, bigtui checks for Google Application Default Credentials. If none are available, it automatically starts the interactive `gcloud auth application-default login` flow before opening the TUI. The `gcloud` CLI must be installed and available on `PATH`.
 
-The default screen loads the Google Cloud projects available to the authenticated user and lists them in a fixed-size, scrolling pane. Datasets load when a project is expanded, tables and views load when a dataset is expanded, and table metadata plus five-row previews load only when a resource is inspected. Hidden datasets are excluded by default; focus the projects pane and press `ctrl+h` to show or hide them. This keeps startup responsive for accounts with many projects and tables. If the account has no accessible projects or datasets, the empty state is shown. Press `tab` to switch focus, `ctrl+r` to run a query, and `?` to open the keymap. The query editor suggests projects, datasets, tables, views, columns, and SQL keywords automatically as you type; use up/down to navigate, `enter` to accept, and `esc` to dismiss.
+The default screen loads the Google Cloud projects available to the authenticated user and lists them in a fixed-size, scrolling pane. Datasets load when a project is expanded, tables and views load when a dataset is expanded, and table metadata plus five-row previews load only when a resource is inspected. Hidden datasets are excluded by default; focus the projects pane and press `ctrl+h` to show or hide them. This keeps startup responsive for accounts with many projects and tables. If the account has no accessible projects or datasets, the empty state is shown.
+
+Left-click a panel to focus it, or use `tab` and `shift+tab` to move between panels. Clicking changes focus only, keeping the editor cursor and current selections in place. Press `ctrl+r` in the editor to run a query and `?` outside the editor to open the keymap. The query editor suggests projects, datasets, tables, views, columns, and SQL keywords automatically as you type; use up/down to navigate, `enter` to accept, and `esc` to dismiss.
 
 For UI testing without relying on BigQuery resources, start with the fixture catalog:
 
@@ -107,7 +115,7 @@ For UI testing without relying on BigQuery resources, start with the fixture cat
 go run ./cmd/bigtui --mock
 ```
 
-The fixture catalog contains sandbox projects with datasets. It is opt-in and is never used as the default project list.
+Offline mode skips authentication and never contacts BigQuery. Ctrl+R shows simulated customer rows for any non-empty SQL. Use `SELECT 1` for one column or `error` for a simulated failure. The demo does not parse or validate SQL.
 
 To create real BigQuery demo data in an accessible project during development, run the standalone seed utility:
 
@@ -134,6 +142,13 @@ Completion providers implement `completion.Provider`, so an LSP client (such as 
 go test ./...
 go vet ./...
 ```
+
+### Live preview
+
+See the [version plans](docs/plan.md) for milestones and preview controls. Run
+`bash scripts/preview.sh` with Go, Git and tmux installed. The app restarts in
+the same terminal on successful Go source builds, discarding preview edits.
+Build errors stay in `dist/preview/build.log` while the previous app keeps running.
 
 ## Release
 

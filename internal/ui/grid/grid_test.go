@@ -57,3 +57,9 @@ func TestPreviewColumnsGrowWithContentUpToTheLimit(t *testing.T) {
 		t.Fatalf("preview column width = %d, want %d", len(separator), previewColumnWidth)
 	}
 }
+
+func TestGridUsesTerminalCells(t *testing.T) {
+	if got := Row([]string{"東京", "a\nb"}, []int{5, 4}); got != "東京   a b" {
+		t.Fatalf("misaligned grid row %q", got)
+	}
+}

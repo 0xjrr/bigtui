@@ -98,3 +98,12 @@ func TestOverlayKeepsTheBaseHeight(t *testing.T) {
 		t.Fatalf("overlay changed the height from %d to %d", lipgloss.Height(base), lipgloss.Height(got))
 	}
 }
+
+func TestTruncateUsesDisplayWidth(t *testing.T) {
+	if got := Truncate("東京駅前", 6); got != "東..." {
+		t.Fatalf("split a wide character: %q", got)
+	}
+	if got := Truncate("café", 4); got != "café" {
+		t.Fatalf("truncated text that fits: %q", got)
+	}
+}

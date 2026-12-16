@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0xjrr/bigtui/internal/bigquery"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/0xjrr/bigtui/internal/bigquery"
 )
 
 func TestResultsKeepHeadersAndRowNumbersWhileNavigating(t *testing.T) {
@@ -62,7 +62,7 @@ func TestResultNavigationIsIgnoredWithoutResults(t *testing.T) {
 	if state.tabs[0].resultRow != 0 || state.tabs[0].resultColumn != 0 {
 		t.Fatalf("empty results should not move the cursors: row=%d column=%d", state.tabs[0].resultRow, state.tabs[0].resultColumn)
 	}
-	if state.renderResults() != "Result" {
+	if !strings.Contains(state.renderResults(), "Run SQL") {
 		t.Fatalf("unexpected placeholder: %q", state.renderResults())
 	}
 }
@@ -99,7 +99,7 @@ func TestResultsViewportDoesNotGrowWithRows(t *testing.T) {
 		rows[index] = bigquery.Row{Values: []string{fmt.Sprint(index)}}
 	}
 	state.setResult(0, bigquery.Result{Columns: []string{"id"}, Rows: rows})
-	if got, limit := lipgloss.Height(state.renderResults()), state.tabs[0].results.Height(); got > limit {
+	if got, limit := lipgloss.Height(state.renderResults()), state.tabs[0].resultHeight; got > limit {
 		t.Fatalf("results rendered %d rows beyond viewport %d", got, limit)
 	}
 }
@@ -124,18 +124,18 @@ func TestResultsScrollVerticallyToTheSelectedRow(t *testing.T) {
 
 func TestResultsPaneFillsAvailableHeight(t *testing.T) {
 	state, _ := send(newMockModel(), tea.WindowSizeMsg{Width: 120, Height: 40})
-	if got, want := lipgloss.Height(state.resultView()), state.tabs[0].results.Height()+3; got != want {
+	if got, want := lipgloss.Height(state.resultView()), state.tabs[0].resultHeight+3; got != want {
 		t.Fatalf("results pane height = %d, want %d", got, want)
 	}
 }
 
 func TestResultsPaneFillsAvailableWidth(t *testing.T) {
 	state, _ := send(newMockModel(), tea.WindowSizeMsg{Width: 120, Height: 40})
-	if got, want := lipgloss.Width(state.resultView()), state.tabs[0].results.Width()+2; got != want {
+	if got, want := lipgloss.Width(state.resultView()), state.tabs[0].resultWidth+2; got != want {
 		t.Fatalf("results pane width = %d, want %d", got, want)
 	}
 	state.setResult(0, bigquery.Result{Columns: []string{"id", "name"}, Rows: []bigquery.Row{{Values: []string{"1", "Ada"}}}})
-	if got, want := lipgloss.Width(state.resultView()), state.tabs[0].results.Width()+2; got != want {
+	if got, want := lipgloss.Width(state.resultView()), state.tabs[0].resultWidth+2; got != want {
 		t.Fatalf("populated results pane width = %d, want %d", got, want)
 	}
 }

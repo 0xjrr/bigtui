@@ -2,15 +2,16 @@ package app
 
 import (
 	"context"
-	"strconv"
+	"image"
+
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/completion"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 const (
@@ -18,7 +19,6 @@ const (
 	completionRows     = 6
 	completionMinWidth = 18
 	completionMaxWidth = 36
-	editorTopRow       = 6
 )
 
 func (m *model) closeCompletion() {
@@ -136,10 +136,7 @@ func (m *model) acceptCompletion() tea.Cmd {
 	cursor := cursorOffset(editor)
 	prefix := completionPrefix(value, cursor)
 	suffix := completionSuffix(item, completion.ReferenceIsQuoted(value, cursor))
-	for range []rune(prefix) {
-		editor, _ = editor.Update(tea.KeyMsg{Type: tea.KeyBackspace})
-	}
-	editor.InsertString(item.InsertText + suffix)
+	editor.replace(max(0, cursor-len([]rune(prefix))), cursor, item.InsertText+suffix)
 	m.tabs[m.activeTab].editor = editor
 	m.closeCompletion()
 	m.status = "Inserted " + item.Label
@@ -183,35 +180,15 @@ func hasAnyPrefix(value string, prefixes ...string) bool {
 	return false
 }
 
-func cursorOffset(editor textarea.Model) int {
-	lines := strings.Split(editor.Value(), "\n")
-	row := clamp(editor.Line(), 0, len(lines)-1)
-	offset := 0
-	for index := 0; index < row; index++ {
-		offset += len([]rune(lines[index])) + 1
-	}
-	info := editor.LineInfo()
-	return offset + min(info.StartColumn+info.ColumnOffset, len([]rune(lines[row])))
-}
-
-func (m model) cursorScreenPosition() (int, int) {
-	editor := m.tabs[m.activeTab].editor
-	info := editor.LineInfo()
-	gutterWidth := 0
-	if editor.ShowLineNumbers {
-		gutterWidth = len(strconv.Itoa(editor.MaxHeight)) + 2
-	}
-	column := lipgloss.Width(editor.Prompt) + gutterWidth + info.StartColumn + info.ColumnOffset
-	row := editorTopRow + editor.Line() + info.RowOffset
-	return row, lipgloss.Width(m.projectView()) + 3 + column
-}
-
-func (m model) overlayCompletion(view string) string {
+func (m model) overlayCompletion(view string, row, column int) (string, image.Rectangle) {
 	popup := m.completionView()
 	popupWidth := lipgloss.Width(popup)
 	popupHeight := lipgloss.Height(popup)
-	row, column := m.cursorScreenPosition()
-	row++
+	if row+1+popupHeight > m.height-3 && row-popupHeight >= 2 {
+		row -= popupHeight
+	} else {
+		row++
+	}
 	if column+popupWidth > m.width {
 		column = max(0, m.width-popupWidth)
 	}
@@ -219,7 +196,7 @@ func (m model) overlayCompletion(view string) string {
 	if row+popupHeight > len(lines) {
 		row = max(0, len(lines)-popupHeight)
 	}
-	return text.Overlay(view, popup, row, column)
+	return text.Overlay(view, popup, row, column), image.Rect(column, row, column+popupWidth, row+popupHeight)
 }
 
 func (m model) completionView() string {

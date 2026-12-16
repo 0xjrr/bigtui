@@ -2,18 +2,23 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
+	"github.com/0xjrr/bigtui/internal/bigquery"
+	"github.com/0xjrr/bigtui/internal/sqlparse"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m model) View() string {
 	switch {
 	case m.width == 0:
 		return "Starting bigtui..."
+	case m.prompt != "":
+		return m.promptView()
 	case m.showInfo:
 		return m.infoView()
 	case m.searchOpen:
@@ -21,29 +26,77 @@ func (m model) View() string {
 	case m.showHelp:
 		return m.helpView()
 	}
-	explorer := lipgloss.JoinVertical(lipgloss.Left, theme.Title("EXPLORER"), m.projectView())
-	main := lipgloss.JoinVertical(lipgloss.Left, m.editorView(), m.resultView())
-	history := lipgloss.JoinVertical(lipgloss.Left, theme.Title("RUN HISTORY"), m.historyView())
-	workspace := lipgloss.JoinHorizontal(lipgloss.Top, explorer, "  ", main, "  ", history)
-	view := lipgloss.JoinVertical(lipgloss.Left,
-		m.headerView(),
-		m.tabView(),
-		theme.Title("FOCUS: "+focusLabel(m.focus)),
-		"",
-		workspace,
-		m.contextInfoView(),
-		theme.Emphasis("● "+m.status),
-		theme.Dim(m.validation),
-		m.shortcutView(),
-	)
-	if m.completionOpen && len(m.completionItems) > 0 {
-		return m.overlayCompletion(view)
-	}
+	view, _ := m.workspaceView()
 	return view
+}
+
+type workspaceBounds struct {
+	panels [focusCount]image.Rectangle
+	popup  image.Rectangle
+}
+
+func boxBounds(x, y int, view string) image.Rectangle {
+	width, height := lipgloss.Size(view)
+	return image.Rect(x, y, x+width, y+height)
+}
+
+func (m model) workspaceView() (string, workspaceBounds) {
+	l := m.layout()
+	var bounds workspaceBounds
+	header := lipgloss.JoinVertical(lipgloss.Left, m.headerView(), m.tabView())
+	top := lipgloss.Height(header)
+	x := 0
+	var parts []string
+	if l.explorer {
+		explorer := lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusProjects), m.projectView())
+		bounds.panels[focusProjects] = boxBounds(0, top, explorer)
+		x = lipgloss.Width(explorer) + 1
+		parts = append(parts, explorer, " ")
+	}
+	row, col := 0, 0
+	results := m.resultView()
+	main := results
+	resultTop := top
+	if l.editor {
+		editor, y, c := m.editorPanel()
+		row, col = top+2+y, x+1+c
+		bounds.panels[focusEditor] = boxBounds(x, top, editor)
+		resultTop += lipgloss.Height(editor)
+		main = lipgloss.JoinVertical(lipgloss.Left, editor, main)
+	}
+	bounds.panels[focusResults] = boxBounds(x, resultTop, results)
+	parts = append(parts, main)
+	if l.history {
+		history := lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusHistory), m.historyView())
+		bounds.panels[focusHistory] = boxBounds(x+lipgloss.Width(main)+1, top, history)
+		parts = append(parts, " ", history)
+	}
+	detail, desc := m.contextInfo()
+	if desc != "" {
+		detail += " · " + desc
+	}
+	status := m.status
+	if v := m.activeQueryTab().validation; v != "" {
+		status += "   " + v
+	}
+	color := theme.Accent
+	if strings.Contains(status, "failed") || strings.Contains(status, "Invalid") {
+		color = theme.Error
+	} else if strings.Contains(status, "Valid") || strings.HasPrefix(status, "Returned") {
+		color = theme.Literal
+	}
+	view := lipgloss.JoinVertical(lipgloss.Left, header, lipgloss.JoinHorizontal(lipgloss.Top, parts...), theme.Dim(ansi.Truncate(detail, m.width, "…")), lipgloss.NewStyle().Foreground(color).Render(ansi.Truncate("● "+strings.Join(strings.Fields(status), " "), m.width, "…")), m.shortcutView())
+	if l.editor && m.completionOpen && len(m.completionItems) > 0 {
+		view, bounds.popup = m.overlayCompletion(view, row, col)
+	}
+	return view, bounds
 }
 
 func (m model) headerView() string {
 	title := theme.Strong("BIGTUI") + "  " + theme.Dim("BigQuery workspace")
+	if _, offline := m.client.(bigquery.OfflineClient); offline {
+		title = theme.Strong("BIGTUI") + "  " + theme.Emphasis("OFFLINE DEMO")
+	}
 	billing := "BILLING: none"
 	if id := m.billingProjectID(); id != "" {
 		billing = "BILLING: " + id
@@ -57,7 +110,13 @@ func (m model) tabView() string {
 	labels := make([]string, len(m.tabs))
 	naturalWidth := 0
 	for index, tab := range m.tabs {
-		labels[index] = fmt.Sprintf("%d %s", index+1, tab.title)
+		title := tab.title
+		if !tab.renamed {
+			if name := sqlparse.TableTitle(tab.editor.Value()); name != "" {
+				title = name
+			}
+		}
+		labels[index] = fmt.Sprintf("%d %s", index+1, strings.Join(strings.Fields(title), " "))
 		naturalWidth += lipgloss.Width(labels[index]) + 2
 	}
 	compressed := naturalWidth > m.width && m.width > 0
@@ -84,31 +143,42 @@ func (m model) tabLabel(index int, label string, count int, compressed bool) str
 }
 
 func (m model) editorView() string {
-	box := theme.Box(m.focus == focusEditor).Background(theme.Panel).Render(m.tabs[m.activeTab].editor.View())
-	return lipgloss.JoinVertical(lipgloss.Left, theme.Title("QUERY EDITOR"), box)
+	v, _, _ := m.editorPanel()
+	return v
+}
+func (m model) editorPanel() (string, int, int) {
+	e := m.activeQueryTab().editor
+	body, y, x := e.render()
+	box := theme.Box(m.focus == focusEditor).Width(e.width).Height(e.height).Render(body)
+	return lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusEditor), box), y, x
 }
 
 func (m model) historyView() string {
 	tab := m.tabs[m.activeTab]
-	lines := []string{}
-	for index := len(tab.history) - 1; index >= 0; index-- {
-		lines = append(lines, historyLine(tab, index))
+	height := m.explorerPanelHeight()
+	width := m.historyPanelWidth()
+	viewport := height - 2
+	// Newest first. Shift the window only when the cursor moves past it.
+	end := min(len(tab.history), tab.historyCursor+viewport)
+	lines := make([]string, 0, viewport)
+	for i := end - 1; i >= max(0, end-viewport); i-- {
+		lines = append(lines, historyLine(tab, i, width-2))
 	}
 	if len(lines) == 0 {
 		lines = append(lines, theme.Dim("  No runs yet"))
 	}
-	return theme.Box(m.focus == focusHistory).Padding(1).Width(m.historyPanelWidth()).Height(max(10, m.height-15)).
-		Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
+	return theme.Box(m.focus == focusHistory).Padding(1).Width(width).Height(height).
+		Render(strings.Join(lines, "\n"))
 }
 
-func historyLine(tab queryTab, index int) string {
+func historyLine(tab queryTab, index, width int) string {
 	record := tab.history[index]
-	query := strings.Join(strings.Fields(record.sql), " ")
-	if len(query) > 25 {
-		query = query[:25] + "..."
-	}
 	selected := index == tab.historyCursor
-	line := fmt.Sprintf("%s%d %s [%s]", marker(selected, "  ", "▸ "), index+1, query, record.status)
+	prefix := fmt.Sprintf("%s%d ", marker(selected, "  ", "▸ "), index+1)
+	suffix := " [" + record.status + "]"
+	query := strings.Join(strings.Fields(record.sql), " ")
+	available := width - lipgloss.Width(prefix+suffix)
+	line := prefix + ansi.Truncate(query, max(1, available), "…") + suffix
 	if selected {
 		return theme.Selected(line)
 	}
@@ -154,63 +224,8 @@ func (m model) contextInfo() (string, string) {
 }
 
 func (m model) shortcutView() string {
-	tabStyle := lipgloss.NewStyle().Foreground(theme.Ink).Border(lipgloss.RoundedBorder()).BorderForeground(theme.Border).Padding(0, 1)
-	contextStyle := lipgloss.NewStyle().Foreground(theme.Muted).Border(lipgloss.RoundedBorder()).BorderForeground(theme.Panel).Padding(0, 1)
-	if m.focus == focusShortcuts {
-		contextStyle = contextStyle.Foreground(theme.Ink).Bold(true).BorderForeground(theme.Accent)
-	}
-	return lipgloss.JoinHorizontal(lipgloss.Top,
-		tabStyle.Render(tabShortcutLabel(m.width)),
-		" ",
-		contextStyle.Render(contextShortcutLabel(m.focus, m.width)),
-	)
-}
-
-func tabShortcutLabel(width int) string {
-	switch {
-	case width < 100:
-		return "TABS  Ctrl+Left/Right"
-	case width < 140:
-		return "TABS  Ctrl+Left/Right  ·  Ctrl+N  ·  Ctrl+W"
-	default:
-		return "TABS  Ctrl+Left/Right switch  ·  Ctrl+N new  ·  Ctrl+W close  ·  Tab focus"
-	}
-}
-
-func contextShortcutLabel(current focus, width int) string {
-	switch {
-	case current == focusProjects && width < 100:
-		return "EXPLORER  arrows  ·  Ctrl+B billing  ·  Ctrl+E insert"
-	case current == focusProjects && width < 140:
-		return "EXPLORER  arrows  ·  Ctrl+B billing  ·  Ctrl+E insert  ·  Ctrl+H hidden  ·  Enter"
-	case current == focusResults && width < 100:
-		return "RESULTS  arrows rows/cols"
-	case current == focusResults && width < 140:
-		return "RESULTS  Up/Down rows  ·  Left/Right cols"
-	case current == focusEditor && width < 100:
-		return "EDITOR  Ctrl+R"
-	case current == focusEditor && width < 140:
-		return "EDITOR  Ctrl+R run  ·  auto-complete"
-	default:
-		return focusShortcutsLabel(current)
-	}
-}
-
-func focusShortcutsLabel(current focus) string {
-	switch current {
-	case focusProjects:
-		return "EXPLORER  Up/Down select  ·  Ctrl+B set billing project  ·  Left/Right expand  ·  Ctrl+E query  ·  Ctrl+H hidden  ·  Enter info"
-	case focusEditor:
-		return "QUERY EDITOR  Ctrl+R run  ·  auto-complete as you type  ·  Enter newline"
-	case focusResults:
-		return "RESULTS  Up/Down rows  ·  Left/Right columns"
-	case focusHistory:
-		return "RUN HISTORY  Up/Down select  ·  Enter load"
-	case focusShortcuts:
-		return "SHORTCUTS  ? help  ·  Q quit"
-	default:
-		return ""
-	}
+	hint := map[focus]string{focusEditor: "Ctrl+R Run", focusProjects: "←/→ Tree  Enter Info", focusHistory: "Enter Load", focusResults: "Arrows Move  F4 Zoom"}[m.focus]
+	return theme.Bright(ansi.Truncate(hint+"   Tab Focus   F9 Explorer   F10 History   F1 Help   Ctrl+S Search   Ctrl+N New tab   F2 Rename", m.width, "…"))
 }
 
 func focusLabel(current focus) string {
@@ -223,13 +238,8 @@ func focusLabel(current focus) string {
 		return "RESULTS"
 	case focusHistory:
 		return "RUN HISTORY"
-	case focusShortcuts:
-		return "SHORTCUTS"
+
 	default:
 		return "UNKNOWN"
 	}
 }
-
-func (m model) projectPanelWidth() int { return max(18, min(30, m.width/4)) }
-
-func (m model) historyPanelWidth() int { return max(22, min(30, m.width/4)) }

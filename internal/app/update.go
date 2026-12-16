@@ -3,43 +3,66 @@ package app
 import (
 	"fmt"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/format"
 	"github.com/0xjrr/bigtui/internal/ui/text"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	project := m.billingProjectID()
+	cmd := m.update(msg)
+	if _, ok := m.client.(bigquery.Analyzer); !ok {
+		return m, cmd
+	}
+	if project != m.billingProjectID() {
+		for i := range m.tabs {
+			m.tabs[i].invalidateAnalysis()
+		}
+	}
+	// Include paste, completions, history and Explorer inserts. A cursor
+	// movement or blink with unchanged SQL must not trigger a dry run.
+	tab := m.activeQueryTab()
+	if len(m.projects) > 0 && tab.analysisSQL != tab.editor.Value() {
+		cmd = tea.Batch(cmd, m.analyzeQuery())
+	}
+	return m, cmd
+}
+
+func (m *model) update(msg tea.Msg) tea.Cmd {
 	switch message := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.resize(message.Width, message.Height)
+	case tea.MouseMsg:
+		m.handleMouse(message)
+		return nil
 	case queryFinished:
-		if m.applyQueryResult(message) {
-			return m, nil
-		}
+		m.applyQueryResult(message)
+		return nil
 	case queryAnalyzed:
 		m.applyAnalysis(message)
 	case projectsLoaded:
 		if m.applyProjects(message) {
-			return m, nil
+			return nil
 		}
 	case datasetsLoaded:
 		if command, stop := m.applyDatasets(message); stop {
-			return m, command
+			return command
 		}
 	case tablesLoaded:
 		if command, stop := m.applyTables(message); stop {
-			return m, command
+			return command
 		}
 	case resourceLoaded:
 		if m.applyResource(message) {
-			return m, nil
+			return nil
 		}
 	case tea.KeyMsg:
 		if command, stop := m.handleKey(message); stop {
-			return m, command
+			return command
 		}
 	}
-	return m, m.forwardToFocus(msg)
+	return m.forwardToFocus(msg)
 }
 
 func (m *model) forwardToFocus(msg tea.Msg) tea.Cmd {
@@ -51,57 +74,74 @@ func (m *model) forwardToFocus(msg tea.Msg) tea.Cmd {
 		if _, ok := msg.(tea.KeyMsg); !ok {
 			return command
 		}
-		return tea.Batch(command, m.refreshCompletion(), m.analyzeQuery())
-	case focusResults:
-		tab.results, command = tab.results.Update(msg)
+		return tea.Batch(command, m.refreshCompletion())
 	}
 	return command
 }
 
 func (m *model) resize(width, height int) {
 	m.width, m.height = width, height
+	m.searchInput.Width = max(1, width-12)
+	if !m.layout().visible(m.focus) {
+		m.focus = focusEditor
+		m.applyFocus()
+	}
 	for index := range m.tabs {
 		m.resizeTab(index)
 	}
 	m.updateProjectScroll()
 }
 
-func (m *model) applyQueryResult(msg queryFinished) bool {
-	if msg.tab < 0 || msg.tab >= len(m.tabs) {
-		return true
-	}
-	m.recordQueryOutcome(msg)
-	if msg.err != nil {
-		m.status = "Query failed: " + msg.err.Error()
-		return false
-	}
-	m.status = fmt.Sprintf("Returned %d rows", msg.result.Total)
-	m.setResult(msg.tab, msg.result)
-	return false
-}
-
-func (m *model) recordQueryOutcome(msg queryFinished) {
-	if msg.history < 0 || msg.history >= len(m.tabs[msg.tab].history) {
+func (m *model) applyQueryResult(msg queryFinished) {
+	i := m.tabIndex(msg.tabID)
+	if i < 0 {
 		return
 	}
-	record := &m.tabs[msg.tab].history[msg.history]
+	tab := &m.tabs[i]
+	// History is append-only, so the index identifies a run within its tab.
+	if msg.history < 0 || msg.history >= len(tab.history) {
+		return
+	}
+	record := &tab.history[msg.history]
 	if msg.err != nil {
 		record.status = "failed"
+	} else {
+		record.status = "done"
+		record.rows = msg.result.Total
+	}
+	if msg.history != len(tab.history)-1 {
 		return
 	}
-	record.status = "done"
-	record.rows = msg.result.Total
+	if msg.err == nil {
+		m.setResult(i, msg.result)
+	}
+	if i != m.activeTab {
+		return
+	}
+	if msg.err != nil {
+		m.status = "Query failed: " + msg.err.Error()
+	} else if msg.result.Total == 1 {
+		m.status = "Returned 1 row"
+	} else {
+		m.status = fmt.Sprintf("Returned %d rows", msg.result.Total)
+	}
 }
 
 func (m *model) applyAnalysis(msg queryAnalyzed) {
+	i := m.tabIndex(msg.tabID)
+	if i < 0 || m.tabs[i].revision != msg.revision {
+		return
+	}
+	tab := &m.tabs[i]
+	tab.cancelAnalysis = nil
 	if msg.analysis.Err != nil {
-		m.validation = "0 Invalid · " + text.Truncate(format.ValidationError(msg.analysis.Err), 70)
+		tab.validation = "0 Invalid · " + text.Truncate(format.ValidationError(msg.analysis.Err), 70)
 		return
 	}
 	if !msg.analysis.Valid {
 		return
 	}
-	m.validation = fmt.Sprintf("1 Valid · %s processed", format.Bytes(msg.analysis.BytesProcessed))
+	tab.validation = fmt.Sprintf("1 Valid · %s processed", format.Bytes(msg.analysis.BytesProcessed))
 }
 
 func (m *model) applyProjects(msg projectsLoaded) bool {
