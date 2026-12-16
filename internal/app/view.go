@@ -4,10 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
+	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m model) View() string {
@@ -44,6 +45,9 @@ func (m model) View() string {
 
 func (m model) headerView() string {
 	title := theme.Strong("BIGTUI") + "  " + theme.Dim("BigQuery workspace")
+	if _, offline := m.client.(bigquery.OfflineClient); offline {
+		title = theme.Strong("BIGTUI") + "  " + theme.Emphasis("OFFLINE DEMO")
+	}
 	billing := "BILLING: none"
 	if id := m.billingProjectID(); id != "" {
 		billing = "BILLING: " + id

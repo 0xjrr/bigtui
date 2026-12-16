@@ -89,7 +89,7 @@ go install github.com/0xjrr/bigtui/cmd/bigtui@v1.0.0
 
 Every release includes checksums in `checksums.txt`. Verify downloaded files with `sha256sum` before installing them.
 
-Regardless of installation method, bigtui requires Google Application Default Credentials and BigQuery access. The `gcloud` CLI is needed only when credentials have not already been configured.
+For live BigQuery access, bigtui requires Google Application Default Credentials and BigQuery access. The `gcloud` CLI is needed only when credentials have not already been configured.
 
 ## Run
 
@@ -107,7 +107,7 @@ For UI testing without relying on BigQuery resources, start with the fixture cat
 go run ./cmd/bigtui --mock
 ```
 
-The fixture catalog contains sandbox projects with datasets. It is opt-in and is never used as the default project list.
+Offline mode skips authentication and never contacts BigQuery. Ctrl+R shows simulated customer rows for any non-empty SQL. Use `SELECT 1` for one column or `error` for a simulated failure. The demo does not parse or validate SQL.
 
 To create real BigQuery demo data in an accessible project during development, run the standalone seed utility:
 
@@ -153,3 +153,10 @@ Pushing a `v*` tag creates the GitHub Release and publishes standalone Linux/mac
 bigtui is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE)
 and [NOTICE](NOTICE) for the project terms and attribution. Third-party dependency
 licenses and notices are collected in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+
+## Development preview
+
+See the [version plans](docs/plan.md) for milestones and preview controls. Run
+`bash scripts/preview.sh` with Go, Git and tmux installed. The app restarts in
+the same terminal on successful Go source builds, discarding preview edits.
+Build errors stay in `dist/preview/build.log` while the previous app keeps running.
