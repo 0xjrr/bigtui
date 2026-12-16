@@ -7,6 +7,8 @@ import (
 func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	key := msg.String()
 	switch {
+	case m.prompt != "":
+		return m.promptKey(msg), true
 	case m.searchOpen:
 		return m.handleSearchKey(msg)
 	case m.showInfo:
@@ -17,7 +19,7 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case key == "ctrl+c", key == "q" && m.focus != focusEditor:
 		return tea.Quit, true
-	case key == "?" && m.focus != focusEditor:
+	case key == "f1", key == "?" && m.focus != focusEditor:
 		m.showHelp = !m.showHelp
 		m.helpScroll = 0
 		return nil, true
@@ -49,7 +51,7 @@ func (m *model) handleInfoKey(key string) {
 
 func (m *model) handleHelpKey(key string) {
 	switch key {
-	case "esc", "q", "?":
+	case "esc", "q", "?", "f1":
 		m.showHelp = false
 		m.helpScroll = 0
 	case "up", "k":
@@ -89,6 +91,40 @@ func (m *model) handleCompletionKey(key string) (tea.Cmd, bool) {
 
 func (m *model) handleWorkspaceKey(key string) (tea.Cmd, bool) {
 	switch key {
+	case "f9":
+		m.togglePanel(focusProjects)
+		return nil, true
+	case "f10":
+		m.togglePanel(focusHistory)
+		return nil, true
+	case "f4":
+		m.maximize()
+		return nil, true
+	case "alt+-", "alt+=":
+		delta := 2
+		if key == "alt+-" {
+			delta = -2
+		}
+		m.resizeSide(delta)
+		return nil, true
+	case "esc":
+		if m.maximized {
+			m.maximize()
+			return nil, true
+		}
+		if m.width < 100 && (m.focus == focusProjects || m.focus == focusHistory) {
+			m.togglePanel(m.focus)
+			return nil, true
+		}
+	case "f2":
+		m.ask("Rename query tab", "", func(m *model, v string) tea.Cmd {
+			if v != "" {
+				m.activeQueryTab().title = v
+				m.activeQueryTab().renamed = true
+			}
+			return nil
+		})
+		return nil, true
 	case "ctrl+s":
 		m.openSearch()
 		return nil, true
@@ -156,7 +192,19 @@ func (m *model) handleFocusKey(key string) (tea.Cmd, bool) {
 }
 
 func (m *model) moveFocus(direction int) {
-	m.focus = (m.focus + focus(direction) + focusCount) % focusCount
+	l := m.layout()
+	for {
+		m.focus = (m.focus + focus(direction) + focusCount) % focusCount
+		if l.visible(m.focus) {
+			break
+		}
+	}
+	if m.width < 100 && (m.focus == focusEditor || m.focus == focusResults) && !m.maximized {
+		m.leftMode = 0
+		m.rightMode = 0
+		m.reflow()
+		return
+	}
 	m.applyFocus()
 }
 

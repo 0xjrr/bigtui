@@ -46,7 +46,8 @@ func TestInitWaitsForCatalogWhenALoaderIsConfigured(t *testing.T) {
 
 func TestFocusIndicatorCyclesThroughWorkspaceAreas(t *testing.T) {
 	state := newModel()
-	expected := []string{"QUERY EDITOR", "RESULTS", "RUN HISTORY", "SHORTCUTS", "EXPLORER"}
+	state.resize(150, 40)
+	expected := []string{"QUERY EDITOR", "RESULTS", "RUN HISTORY", "EXPLORER"}
 	for _, label := range expected {
 		if got := focusLabel(state.focus); got != label {
 			t.Fatalf("expected focus label %q, got %q", label, got)
@@ -61,7 +62,8 @@ func TestFocusIndicatorCyclesThroughWorkspaceAreas(t *testing.T) {
 
 func TestShiftTabCyclesFocusBackwards(t *testing.T) {
 	state := newModel()
-	expected := []focus{focusProjects, focusShortcuts, focusHistory, focusResults, focusEditor}
+	state.resize(150, 40)
+	expected := []focus{focusProjects, focusHistory, focusResults, focusEditor}
 	for _, want := range expected {
 		state, _ = send(state, tea.KeyMsg{Type: tea.KeyShiftTab})
 		if state.focus != want {
@@ -158,7 +160,7 @@ func TestEnterAddsNewlineAndCtrlRRunsQuery(t *testing.T) {
 	state := newModel()
 	state.projects = project.MockProjects()
 	state, command := press(state, tea.KeyEnter)
-	if command == nil || len(state.tabs[0].history) != 0 || state.tabs[0].editor.Value() != "\n" {
+	if len(state.tabs[0].history) != 0 || state.tabs[0].editor.Value() != "\n" {
 		t.Fatalf("expected Enter to insert a newline: command=%v history=%d query=%q", command != nil, len(state.tabs[0].history), state.tabs[0].editor.Value())
 	}
 	state, command = press(state, tea.KeyCtrlR)

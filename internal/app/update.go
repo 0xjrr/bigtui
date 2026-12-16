@@ -82,6 +82,10 @@ func (m *model) forwardToFocus(msg tea.Msg) tea.Cmd {
 func (m *model) resize(width, height int) {
 	m.width, m.height = width, height
 	m.searchInput.Width = max(1, width-12)
+	if !m.layout().visible(m.focus) {
+		m.focus = focusEditor
+		m.applyFocus()
+	}
 	for index := range m.tabs {
 		m.resizeTab(index)
 	}

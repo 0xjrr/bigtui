@@ -4,17 +4,11 @@ import (
 	"time"
 
 	"github.com/0xjrr/bigtui/internal/naming"
-	"github.com/charmbracelet/bubbles/textarea"
 )
 
 func newQueryTab(title, sql string) queryTab {
-	editor := textarea.New()
-	editor.Placeholder = "Write SQL..."
+	editor := editor{width: 72, height: 7}
 	editor.SetValue(sql)
-	editor.Prompt = "  "
-	editor.CharLimit = 10000
-	editor.ShowLineNumbers = true
-	editor.SetHeight(7)
 	return queryTab{title: title, editor: editor}
 }
 
@@ -57,13 +51,11 @@ func (m *model) resizeTab(index int) {
 	if index < 0 || index >= len(m.tabs) {
 		return
 	}
-	// Reserve three pairs of borders and two two-cell gaps.
-	width := max(10, m.width-m.projectPanelWidth()-m.historyPanelWidth()-10)
+	l := m.layout()
 	tab := &m.tabs[index]
-	tab.editor.SetWidth(width)
-	tab.editor.SetHeight(clamp(m.height-20, 3, 7))
-	tab.resultWidth = width
-	tab.resultHeight = max(3, m.height-24)
+	tab.editor.width = l.width
+	tab.editor.height = l.editorHeight
+	tab.resultWidth, tab.resultHeight = l.width, l.resultHeight
 }
 
 func (m model) tabIndex(id int) int {

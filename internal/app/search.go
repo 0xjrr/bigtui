@@ -108,8 +108,10 @@ func (m *model) selectSearchResult() {
 	}
 	m.searchOpen = false
 	m.searchInput.Blur()
+	m.maximized = false
+	m.leftMode = 1
 	m.focus = focusProjects
-	m.applyFocus()
+	m.reflow()
 	m.status = "Selected " + result.name
 }
 

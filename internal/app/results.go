@@ -43,13 +43,13 @@ func (m model) resultView() string {
 	height := max(3, m.tabs[m.activeTab].resultHeight)
 	width := max(10, m.tabs[m.activeTab].resultWidth)
 	box := theme.Box(m.focus == focusResults).Width(width).Height(height).Render(m.renderResults())
-	return lipgloss.JoinVertical(lipgloss.Left, theme.Title("RESULTS"), box)
+	return lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusResults), box)
 }
 
 func (m model) renderResults() string {
 	tab := m.tabs[m.activeTab]
 	if len(tab.result.Columns) == 0 {
-		return "Result"
+		return theme.Dim("  Run SQL to see results here")
 	}
 	widths := tab.columnWidths
 	offset, end := visibleResultColumns(tab, widths)
@@ -61,10 +61,25 @@ func (m model) renderResults() string {
 	start, stop := visibleResultRows(tab)
 	for index := start; index < stop; index++ {
 		values := grid.Window(tab.result.Rows[index].Values, offset, end)
-		line := fmt.Sprintf("%4d ", index+1) + grid.Row(values, widths[offset:end])
-		if tab.resultRow == index {
-			line = theme.Emphasis(line)
+		selected := tab.resultRow == index
+		cells := make([]string, 0, len(values))
+		for j, v := range values {
+			w := widths[offset+j]
+			cell := grid.Row([]string{v}, []int{w})
+			cell += strings.Repeat(" ", max(0, w-lipgloss.Width(cell)))
+			style := lipgloss.NewStyle()
+			if index%2 == 1 {
+				style = style.Background(theme.Panel)
+			}
+			if selected {
+				style = style.Foreground(theme.Accent)
+				if j+offset == tab.resultColumn {
+					style = style.Reverse(true).Bold(true)
+				}
+			}
+			cells = append(cells, style.Render(cell))
 		}
+		line := fmt.Sprintf("%s%3d ", marker(selected, " ", "›"), index+1) + strings.Join(cells, "  ")
 		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
@@ -89,6 +104,11 @@ func resultColumnWidths(result bigquery.Result) []int {
 
 func visibleResultColumns(tab queryTab, widths []int) (int, int) {
 	offset := tab.resultColumn
+	usedLeft := widths[offset]
+	for offset > 0 && usedLeft+2+widths[offset-1] <= tab.resultWidth-rowNumberWidth {
+		offset--
+		usedLeft += 2 + widths[offset]
+	}
 	available := tab.resultWidth - rowNumberWidth
 	used := 0
 	end := offset

@@ -9,7 +9,7 @@ import (
 	"github.com/0xjrr/bigtui/internal/completion"
 	"github.com/0xjrr/bigtui/internal/naming"
 	"github.com/0xjrr/bigtui/internal/project"
-	"github.com/charmbracelet/bubbles/textarea"
+
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -21,9 +21,7 @@ const (
 	focusEditor
 	focusResults
 	focusHistory
-	focusShortcuts
-
-	focusCount = 5
+	focusCount
 )
 
 type runRecord struct {
@@ -40,7 +38,8 @@ type queryTab struct {
 	revision       uint64
 	cancelAnalysis context.CancelFunc
 	title          string
-	editor         textarea.Model
+	renamed        bool
+	editor         editor
 	resultWidth    int
 	resultHeight   int
 	columnWidths   []int
@@ -68,6 +67,10 @@ type projectRow struct {
 }
 
 type model struct {
+	panels
+	prompt             string
+	input              textinput.Model
+	submit             func(*model, string) tea.Cmd
 	client             bigquery.Client
 	loader             project.CatalogLoader
 	projects           []project.Project
@@ -168,9 +171,9 @@ func initialModelWithProjectsAndLoader(client bigquery.Client, projects []projec
 
 func (m model) Init() tea.Cmd {
 	if m.catalogPending() {
-		return tea.Batch(textarea.Blink, m.loadProjects())
+		return m.loadProjects()
 	}
-	return textarea.Blink
+	return nil
 }
 
 func (m model) catalogPending() bool {

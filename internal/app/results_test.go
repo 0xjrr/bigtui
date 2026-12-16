@@ -62,7 +62,7 @@ func TestResultNavigationIsIgnoredWithoutResults(t *testing.T) {
 	if state.tabs[0].resultRow != 0 || state.tabs[0].resultColumn != 0 {
 		t.Fatalf("empty results should not move the cursors: row=%d column=%d", state.tabs[0].resultRow, state.tabs[0].resultColumn)
 	}
-	if state.renderResults() != "Result" {
+	if !strings.Contains(state.renderResults(), "Run SQL") {
 		t.Fatalf("unexpected placeholder: %q", state.renderResults())
 	}
 }

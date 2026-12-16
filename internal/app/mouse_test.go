@@ -24,10 +24,13 @@ func TestClickFocusTracksRenderedPanelsAfterResize(t *testing.T) {
 			{width / 2, 6, focusEditor},
 			{width - 1, 8, focusHistory}, // right border
 			{width / 2, height - 9, focusResults},
-			{2, height - 2, focusShortcuts},
+
 			{width - 4, 9, focusHistory},
 			{width / 2, 4, focusEditor},
 		} {
+			if !m.layout().visible(click.want) {
+				continue
+			}
 			m = clickPanel(m, click.x, click.y)
 			if m.focus != click.want || m.activeQueryTab().editor.Focused() != (click.want == focusEditor) {
 				t.Fatalf("%dx%d click at (%d,%d) focused %s, want %s", width, height, click.x, click.y, focusLabel(m.focus), focusLabel(click.want))
@@ -38,13 +41,13 @@ func TestClickFocusTracksRenderedPanelsAfterResize(t *testing.T) {
 
 func TestClickFocusPreservesSelectionAndKeyboardNavigation(t *testing.T) {
 	m := newMockModel()
-	m.resize(120, 40)
+	m.resize(150, 40)
 	m.activeQueryTab().editor.SetValue("SELECT 1")
 	m.recordQuery()
 	m.activeQueryTab().editor.SetValue("SELECT 2")
 	m.setResult(0, bigqueryResult())
 	m.moveResultColumn(2)
-	m = clickPanel(m, 110, 7)
+	m = clickPanel(m, 140, 7)
 	if m.focus != focusHistory || m.activeQueryTab().editor.Value() != "SELECT 2" {
 		t.Fatal("click loaded a history entry")
 	}
@@ -71,7 +74,7 @@ func TestClickFocusPreservesSelectionAndKeyboardNavigation(t *testing.T) {
 
 func TestMouseIgnoresNonClicksGapsAndOverlays(t *testing.T) {
 	m := newMockModel()
-	m.resize(120, 40)
+	m.resize(150, 40)
 	for _, msg := range []tea.MouseMsg{
 		{X: 7, Y: 7, Button: tea.MouseButtonLeft, Action: tea.MouseActionMotion},
 		{X: 7, Y: 7, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease},
@@ -83,7 +86,7 @@ func TestMouseIgnoresNonClicksGapsAndOverlays(t *testing.T) {
 			t.Fatalf("focus changed on %v", msg)
 		}
 	}
-	for _, point := range [][2]int{{32, 8}, {87, 12}, {2, 0}, {60, 35}, {-1, 8}, {120, 9}} {
+	for _, point := range [][2]int{{32, 8}, {117, 12}, {2, 0}, {60, 38}, {-1, 8}, {150, 9}} {
 		m = clickPanel(m, point[0], point[1])
 		if m.focus != focusEditor {
 			t.Fatalf("focus changed outside panels at %v", point)

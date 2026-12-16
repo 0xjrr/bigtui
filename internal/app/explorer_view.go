@@ -10,6 +10,9 @@ import (
 func (m model) projectView() string {
 	box := theme.Box(m.focus == focusProjects).Padding(1).Width(m.projectPanelWidth()).Height(m.explorerPanelHeight())
 	if len(m.projects) == 0 {
+		if m.status == "Loading projects..." {
+			return box.Render(theme.Dim(m.status))
+		}
 		return box.Render(lipgloss.JoinVertical(lipgloss.Left,
 			theme.Dim("No projects connected."),
 			"",
@@ -27,7 +30,7 @@ func (m model) projectView() string {
 }
 
 func (m model) explorerPanelHeight() int {
-	return max(9, m.height-14)
+	return m.layout().sideHeight
 }
 
 func (m model) explorerViewportRows() int {
@@ -79,7 +82,7 @@ func (m model) projectHeaderRow(index int, item project.Project) projectRow {
 	if name == "" {
 		name = item.ID
 	}
-	return newProjectRow(marker(selected, "  ", "▸ ")+text.Truncate(name, max(8, m.projectPanelWidth()-6)), selected)
+	return newProjectRow(marker(selected, "  ", "› ")+marker(index < len(m.expanded) && m.expanded[index], "▸ ", "▾ ")+text.Truncate(name, max(8, m.projectPanelWidth()-6)), selected)
 }
 
 func (m model) datasetRows(projectIndex int, item project.Project) []projectRow {
@@ -95,7 +98,7 @@ func (m model) datasetRows(projectIndex int, item project.Project) []projectRow 
 			continue
 		}
 		selected := projectIndex == m.active && resourceIndex == m.selectedDataset && m.selectedChild < 0
-		line := marker(selected, "    ", "  ▸ ") + resourceIcon(resource.Kind) + " " + text.Truncate(resource.Name, max(8, m.projectPanelWidth()-9))
+		line := marker(selected, "    ", "  ▸ ") + marker(m.datasetExpanded(projectIndex, resourceIndex), "▸ ", "▾ ") + text.Truncate(resource.Name, max(8, m.projectPanelWidth()-9))
 		rows = append(rows, newProjectRow(line, selected))
 		rows = append(rows, m.childRows(projectIndex, resourceIndex, resource)...)
 	}

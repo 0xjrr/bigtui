@@ -11,7 +11,7 @@ func (m *model) handleMouse(msg tea.MouseMsg) {
 	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft {
 		return
 	}
-	if m.showInfo || m.searchOpen || m.showHelp || !image.Pt(msg.X, msg.Y).In(image.Rect(0, 0, m.width, m.height)) {
+	if m.prompt != "" || m.showInfo || m.searchOpen || m.showHelp || !image.Pt(msg.X, msg.Y).In(image.Rect(0, 0, m.width, m.height)) {
 		return
 	}
 	view, bounds := m.workspaceView()

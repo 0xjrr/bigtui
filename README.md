@@ -2,6 +2,12 @@
 
 A keyboard-first terminal workspace for querying BigQuery across projects, built with Go and Charm.
 
+![Offline BigQuery workspace](docs/v1.1/workspace.svg)
+
+[Compact terminal](docs/v1.1/compact.svg) · [Offline recording](docs/v1.1/demo.cast) (play with `asciinema play docs/v1.1/demo.cast`)
+
+F1 opens help. F2 names a tab. F4 expands results. Toggle Explorer and History with F9 and F10, and use Alt+- or Alt+= to resize a focused side panel. Tab cycles through visible panels. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
+
 ## Install
 
 The latest production release is [v1.0.0](https://github.com/0xjrr/bigtui/releases/latest). Release binaries are standalone; Go is not required to run them.

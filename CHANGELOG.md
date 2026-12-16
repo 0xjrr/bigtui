@@ -1,7 +1,8 @@
 # Changelog
 
-## v1.1 (in progress)
+## v1.1 (unreleased)
 
+- Added responsive side panels, a result zoom mode, SQL highlighting, tab titles and a compact shortcut bar.
 - Left-click a panel to focus it, then use the keyboard to continue from that panel.
 
 ## v1.0.1 (unreleased)
