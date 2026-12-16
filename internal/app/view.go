@@ -33,8 +33,8 @@ func (m model) View() string {
 		"",
 		workspace,
 		m.contextInfoView(),
-		theme.Emphasis("● "+m.status),
-		theme.Dim(m.validation),
+		theme.Emphasis(text.Truncate("● "+strings.Join(strings.Fields(m.status), " "), m.width)),
+		theme.Dim(text.Truncate(strings.Join(strings.Fields(m.activeQueryTab().validation), " "), m.width)),
 		m.shortcutView(),
 	)
 	if m.completionOpen && len(m.completionItems) > 0 {
@@ -94,25 +94,30 @@ func (m model) editorView() string {
 
 func (m model) historyView() string {
 	tab := m.tabs[m.activeTab]
-	lines := []string{}
-	for index := len(tab.history) - 1; index >= 0; index-- {
-		lines = append(lines, historyLine(tab, index))
+	height := m.explorerPanelHeight()
+	width := m.historyPanelWidth()
+	viewport := height - 2
+	// Newest first. Shift the window only when the cursor moves past it.
+	end := min(len(tab.history), tab.historyCursor+viewport)
+	lines := make([]string, 0, viewport)
+	for i := end - 1; i >= max(0, end-viewport); i-- {
+		lines = append(lines, historyLine(tab, i, width-2))
 	}
 	if len(lines) == 0 {
 		lines = append(lines, theme.Dim("  No runs yet"))
 	}
-	return theme.Box(m.focus == focusHistory).Padding(1).Width(m.historyPanelWidth()).Height(max(10, m.height-15)).
-		Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
+	return theme.Box(m.focus == focusHistory).Padding(1).Width(width).Height(height).
+		Render(strings.Join(lines, "\n"))
 }
 
-func historyLine(tab queryTab, index int) string {
+func historyLine(tab queryTab, index, width int) string {
 	record := tab.history[index]
-	query := strings.Join(strings.Fields(record.sql), " ")
-	if len(query) > 25 {
-		query = query[:25] + "..."
-	}
 	selected := index == tab.historyCursor
-	line := fmt.Sprintf("%s%d %s [%s]", marker(selected, "  ", "▸ "), index+1, query, record.status)
+	prefix := fmt.Sprintf("%s%d ", marker(selected, "  ", "▸ "), index+1)
+	suffix := " [" + record.status + "]"
+	query := strings.Join(strings.Fields(record.sql), " ")
+	available := width - lipgloss.Width(prefix+suffix)
+	line := prefix + ansi.Truncate(query, max(1, available), "…") + suffix
 	if selected {
 		return theme.Selected(line)
 	}
@@ -163,11 +168,18 @@ func (m model) shortcutView() string {
 	if m.focus == focusShortcuts {
 		contextStyle = contextStyle.Foreground(theme.Ink).Bold(true).BorderForeground(theme.Accent)
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top,
-		tabStyle.Render(tabShortcutLabel(m.width)),
-		" ",
-		contextStyle.Render(contextShortcutLabel(m.focus, m.width)),
-	)
+	// Pick the most descriptive pair that fits, including borders and padding.
+	for _, width := range []int{m.width, 139, 99} {
+		if width > m.width {
+			continue
+		}
+		tabs := tabShortcutLabel(width)
+		context := contextShortcutLabel(m.focus, width)
+		if lipgloss.Width(tabs)+lipgloss.Width(context)+9 <= m.width {
+			return lipgloss.JoinHorizontal(lipgloss.Top, tabStyle.Render(tabs), " ", contextStyle.Render(context))
+		}
+	}
+	return contextStyle.Render(ansi.Truncate(contextShortcutLabel(m.focus, 0), max(1, m.width-4), "…"))
 }
 
 func tabShortcutLabel(width int) string {

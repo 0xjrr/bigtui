@@ -188,6 +188,7 @@ func (m *model) runFocusedQuery() (tea.Cmd, bool) {
 		m.status = "No project selected. Add a project first."
 		return nil, true
 	}
+	m.closeCompletion()
 	m.status = "Running query against " + m.billingProjectID() + "..."
 	return m.runQuery(m.recordQuery()), true
 }

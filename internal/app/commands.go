@@ -2,20 +2,24 @@ package app
 
 import (
 	"context"
+	"strings"
+	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/project"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 type queryFinished struct {
 	result  bigquery.Result
 	err     error
-	tab     int
+	tabID   int
 	history int
 }
 
 type queryAnalyzed struct {
+	tabID    int
+	revision uint64
 	analysis bigquery.Analysis
 }
 
@@ -49,23 +53,53 @@ type resourceLoaded struct {
 func (m model) runQuery(historyIndex int) tea.Cmd {
 	client := m.client
 	projectID := m.billingProjectID()
-	tabIndex := m.activeTab
-	sql := m.tabs[tabIndex].editor.Value()
+	tabID := m.activeQueryTab().id
+	sql := m.activeQueryTab().editor.Value()
 	return func() tea.Msg {
 		result, err := client.Query(context.Background(), projectID, sql)
-		return queryFinished{result: result, err: err, tab: tabIndex, history: historyIndex}
+		return queryFinished{result: result, err: err, tabID: tabID, history: historyIndex}
 	}
 }
 
-func (m model) analyzeQuery() tea.Cmd {
+func (tab *queryTab) invalidateAnalysis() {
+	if tab.cancelAnalysis != nil {
+		tab.cancelAnalysis()
+		tab.cancelAnalysis = nil
+	}
+	tab.revision++
+	tab.validation = ""
+	tab.analysisSQL = ""
+}
+
+func (m *model) analyzeQuery() tea.Cmd {
+	tab := m.activeQueryTab()
+	tab.invalidateAnalysis()
 	analyzer, ok := m.client.(bigquery.Analyzer)
 	if !ok || len(m.projects) == 0 {
 		return nil
 	}
+	sql := tab.editor.Value()
+	tab.analysisSQL = sql
+	if strings.TrimSpace(sql) == "" {
+		return nil
+	}
 	projectID := m.billingProjectID()
-	sql := m.tabs[m.activeTab].editor.Value()
+	tabID, revision := tab.id, tab.revision
+	ctx, cancel := context.WithCancel(context.Background())
+	tab.cancelAnalysis = cancel
 	return func() tea.Msg {
-		return queryAnalyzed{analysis: analyzer.Analyze(context.Background(), projectID, sql)}
+		defer cancel()
+		timer := time.NewTimer(400 * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-timer.C:
+		}
+		if ctx.Err() != nil {
+			return nil
+		}
+		return queryAnalyzed{tabID: tabID, revision: revision, analysis: analyzer.Analyze(ctx, projectID, sql)}
 	}
 }
 

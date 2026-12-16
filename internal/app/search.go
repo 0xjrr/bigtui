@@ -4,16 +4,17 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/project"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func (m *model) openSearch() {
 	m.searchOpen = true
 	m.searchInput.SetValue("")
+	m.searchCursor = 0
 	m.searchInput.Focus()
 	m.refreshSearch()
 }
@@ -134,6 +135,9 @@ func (m model) searchResultLines(modalHeight int) []string {
 	lines := make([]string, 0, end-start)
 	for index := start; index < end; index++ {
 		line := searchResultLine(m.searchResults[index])
+		if m.width > 0 {
+			line = text.Truncate(line, max(4, m.width-10))
+		}
 		if index == m.searchCursor {
 			line = theme.Selected("▸ " + line)
 		}

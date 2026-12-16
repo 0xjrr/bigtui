@@ -1,10 +1,10 @@
 package app
 
 import (
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/project"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func (m model) projectView() string {
@@ -21,13 +21,13 @@ func (m model) projectView() string {
 	end := min(len(rows), start+m.explorerViewportRows())
 	lines := make([]string, 0, end-start)
 	for _, row := range rows[start:end] {
-		lines = append(lines, row.text)
+		lines = append(lines, text.Truncate(row.text, m.projectPanelWidth()-2))
 	}
 	return box.Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
 }
 
 func (m model) explorerPanelHeight() int {
-	return max(10, m.height-15)
+	return max(9, m.height-14)
 }
 
 func (m model) explorerViewportRows() int {

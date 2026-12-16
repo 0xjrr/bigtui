@@ -135,6 +135,13 @@ go test ./...
 go vet ./...
 ```
 
+### Live preview
+
+See the [version plans](docs/plan.md) for milestones and preview controls. Run
+`bash scripts/preview.sh` with Go, Git and tmux installed. The app restarts in
+the same terminal on successful Go source builds, discarding preview edits.
+Build errors stay in `dist/preview/build.log` while the previous app keeps running.
+
 ## Release
 
 Releases are built by GoReleaser through GitHub Actions. To publish a new version:
@@ -153,10 +160,3 @@ Pushing a `v*` tag creates the GitHub Release and publishes standalone Linux/mac
 bigtui is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE)
 and [NOTICE](NOTICE) for the project terms and attribution. Third-party dependency
 licenses and notices are collected in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
-
-## Development preview
-
-See the [version plans](docs/plan.md) for milestones and preview controls. Run
-`bash scripts/preview.sh` with Go, Git and tmux installed. The app restarts in
-the same terminal on successful Go source builds, discarding preview edits.
-Build errors stay in `dist/preview/build.log` while the previous app keeps running.

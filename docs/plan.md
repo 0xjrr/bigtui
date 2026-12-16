@@ -4,7 +4,7 @@ Work through the releases in order, one local branch at a time. Start from the v
 
 | Version | Branch | Goal | State |
 | --- | --- | --- | --- |
-| [v1.0.1](v1.0.1/plan.md) | `release/v1.0.1` | Stable queries, bounded views and offline preview | In progress |
+| [v1.0.1](v1.0.1/plan.md) | `release/v1.0.1` | Stable queries, bounded views and offline preview | Verified locally |
 | [v1.1](v1.1/plan.md) | `release/v1.1` | Responsive workspace and clearer SQL editing | Planned |
 | [v1.2](v1.2/plan.md) | `release/v1.2` | Query control, cost estimates and paged results | Planned |
 | [v1.3](v1.3/plan.md) | `release/v1.3` | Faster editing, data inspection, export and history | Planned |

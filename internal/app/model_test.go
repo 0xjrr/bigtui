@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/0xjrr/bigtui/internal/bigquery"
 	"github.com/0xjrr/bigtui/internal/project"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestInitialQueryStartsEmpty(t *testing.T) {
@@ -180,13 +180,13 @@ func TestQueryResultsPopulateStatusAndHistory(t *testing.T) {
 	state.resizeTab(0)
 	state, _ = press(state, tea.KeyCtrlR)
 	result := bigquery.Result{Columns: []string{"id"}, Rows: []bigquery.Row{{Values: []string{"1"}}}, Total: 1}
-	state, _ = send(state, queryFinished{result: result, tab: 0, history: 0})
-	if state.status != "Returned 1 rows" || state.tabs[0].history[0].status != "done" || state.tabs[0].history[0].rows != 1 {
+	state, _ = send(state, queryFinished{result: result, tabID: 0, history: 0})
+	if state.status != "Returned 1 row" || state.tabs[0].history[0].status != "done" || state.tabs[0].history[0].rows != 1 {
 		t.Fatalf("unexpected completion state: status=%q history=%#v", state.status, state.tabs[0].history)
 	}
 	failed := newModelWithProjects(project.MockProjects())
 	failed, _ = press(failed, tea.KeyCtrlR)
-	failed, _ = send(failed, queryFinished{err: errFailedQuery, tab: 0, history: 0})
+	failed, _ = send(failed, queryFinished{err: errFailedQuery, tabID: 0, history: 0})
 	if !strings.HasPrefix(failed.status, "Query failed: ") || failed.tabs[0].history[0].status != "failed" {
 		t.Fatalf("unexpected failure state: status=%q history=%#v", failed.status, failed.tabs[0].history)
 	}
@@ -194,7 +194,7 @@ func TestQueryResultsPopulateStatusAndHistory(t *testing.T) {
 
 func TestQueryResultsForUnknownTabsAreIgnored(t *testing.T) {
 	state := newModelWithProjects(project.MockProjects())
-	state, _ = send(state, queryFinished{tab: 7, history: 0})
+	state, _ = send(state, queryFinished{tabID: 7, history: 0})
 	if state.status != "Ready. Ctrl+R runs the query." {
 		t.Fatalf("results for a closed tab should not change the status: %q", state.status)
 	}
@@ -203,12 +203,12 @@ func TestQueryResultsForUnknownTabsAreIgnored(t *testing.T) {
 func TestAnalysisUpdatesTheValidationLine(t *testing.T) {
 	state := newModelWithProjects(project.MockProjects())
 	state, _ = send(state, queryAnalyzed{analysis: bigquery.Analysis{Valid: true, BytesProcessed: 1200}})
-	if state.validation != "1 Valid · 1.2 KB processed" {
-		t.Fatalf("unexpected validation line: %q", state.validation)
+	if state.activeQueryTab().validation != "1 Valid · 1.2 KB processed" {
+		t.Fatalf("unexpected validation line: %q", state.activeQueryTab().validation)
 	}
 	state, _ = send(state, queryAnalyzed{analysis: bigquery.Analysis{Err: errFailedQuery}})
-	if !strings.HasPrefix(state.validation, "0 Invalid · ") {
-		t.Fatalf("unexpected invalid validation line: %q", state.validation)
+	if !strings.HasPrefix(state.activeQueryTab().validation, "0 Invalid · ") {
+		t.Fatalf("unexpected invalid validation line: %q", state.activeQueryTab().validation)
 	}
 }
 
@@ -218,6 +218,7 @@ func TestAnalyzeQueryOnlyRunsForAnalyzers(t *testing.T) {
 		t.Fatal("clients without analysis support should not schedule a dry run")
 	}
 	analyzing := initialModelWithProjects(analyzerClient{clientFunc: stubClient(), analysis: bigquery.Analysis{Valid: true}}, project.MockProjects())
+	analyzing.activeQueryTab().editor.SetValue("SELECT 1")
 	command := analyzing.analyzeQuery()
 	if command == nil {
 		t.Fatal("analyzer clients should schedule a dry run")
