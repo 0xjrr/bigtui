@@ -124,7 +124,8 @@ func NewWithLoader(client bigquery.Client, loader project.CatalogLoader) *tea.Pr
 }
 
 func NewWithProjectsAndLoader(client bigquery.Client, projects []project.Project, loader project.CatalogLoader) *tea.Program {
-	return tea.NewProgram(initialModelWithProjectsAndLoader(client, projects, loader), tea.WithAltScreen())
+	return tea.NewProgram(initialModelWithProjectsAndLoader(client, projects, loader),
+		tea.WithAltScreen(), tea.WithMouseCellMotion())
 }
 
 func initialModel(client bigquery.Client) model {

@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1 (in progress)
+
+- Left-click a panel to focus it, then use the keyboard to continue from that panel.
+
 ## v1.0.1 (unreleased)
 
 - Fixed a crash when a query returned fewer columns than the previous result. New results start at the first cell.

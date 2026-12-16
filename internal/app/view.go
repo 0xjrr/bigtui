@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"strings"
 
 	"github.com/0xjrr/bigtui/internal/bigquery"
@@ -22,25 +23,52 @@ func (m model) View() string {
 	case m.showHelp:
 		return m.helpView()
 	}
+	view, _ := m.workspaceView()
+	return view
+}
+
+type workspaceBounds struct {
+	panels [focusCount]image.Rectangle
+	popup  image.Rectangle
+}
+
+func boxBounds(x, y int, view string) image.Rectangle {
+	width, height := lipgloss.Size(view)
+	return image.Rect(x, y, x+width, y+height)
+}
+
+func (m model) workspaceView() (string, workspaceBounds) {
+	const gap = "  "
+	header := lipgloss.JoinVertical(lipgloss.Left,
+		m.headerView(), m.tabView(), theme.Title("FOCUS: "+focusLabel(m.focus)), "")
 	explorer := lipgloss.JoinVertical(lipgloss.Left, theme.Title("EXPLORER"), m.projectView())
-	main := lipgloss.JoinVertical(lipgloss.Left, m.editorView(), m.resultView())
+	editor, results := m.editorView(), m.resultView()
+	main := lipgloss.JoinVertical(lipgloss.Left, editor, results)
 	history := lipgloss.JoinVertical(lipgloss.Left, theme.Title("RUN HISTORY"), m.historyView())
-	workspace := lipgloss.JoinHorizontal(lipgloss.Top, explorer, "  ", main, "  ", history)
+	workspace := lipgloss.JoinHorizontal(lipgloss.Top, explorer, gap, main, gap, history)
+	shortcuts := m.shortcutView()
 	view := lipgloss.JoinVertical(lipgloss.Left,
-		m.headerView(),
-		m.tabView(),
-		theme.Title("FOCUS: "+focusLabel(m.focus)),
-		"",
+		header,
 		workspace,
 		m.contextInfoView(),
 		theme.Emphasis(text.Truncate("● "+strings.Join(strings.Fields(m.status), " "), m.width)),
 		theme.Dim(text.Truncate(strings.Join(strings.Fields(m.activeQueryTab().validation), " "), m.width)),
-		m.shortcutView(),
+		shortcuts,
 	)
+	// Use the rendered cell sizes so titles, borders and padding are clickable.
+	var bounds workspaceBounds
+	top := lipgloss.Height(header)
+	bounds.panels[focusProjects] = boxBounds(0, top, explorer)
+	left := bounds.panels[focusProjects].Max.X + len(gap)
+	bounds.panels[focusEditor] = boxBounds(left, top, editor)
+	bounds.panels[focusResults] = boxBounds(left, bounds.panels[focusEditor].Max.Y, results)
+	right := max(bounds.panels[focusEditor].Max.X, bounds.panels[focusResults].Max.X)
+	bounds.panels[focusHistory] = boxBounds(right+len(gap), top, history)
+	bounds.panels[focusShortcuts] = boxBounds(0, lipgloss.Height(view)-lipgloss.Height(shortcuts), shortcuts)
 	if m.completionOpen && len(m.completionItems) > 0 {
-		return m.overlayCompletion(view)
+		view, bounds.popup = m.overlayCompletion(view)
 	}
-	return view
+	return view, bounds
 }
 
 func (m model) headerView() string {

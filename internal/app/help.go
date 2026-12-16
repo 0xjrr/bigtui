@@ -1,9 +1,9 @@
 package app
 
 import (
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func (m model) helpView() string {
@@ -19,6 +19,7 @@ func helpLines() []string {
 	return []string{
 		theme.Title("GENERAL"),
 		"tab / shift+tab     move focus",
+		"left click          focus a panel",
 		"ctrl+left/right     switch query tab",
 		"ctrl+shift+tab     switch query tab",
 		"ctrl+n             new query tab",

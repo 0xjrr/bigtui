@@ -33,6 +33,9 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	switch message := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.resize(message.Width, message.Height)
+	case tea.MouseMsg:
+		m.handleMouse(message)
+		return nil
 	case queryFinished:
 		m.applyQueryResult(message)
 		return nil

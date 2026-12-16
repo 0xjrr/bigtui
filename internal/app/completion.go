@@ -2,15 +2,16 @@ package app
 
 import (
 	"context"
+	"image"
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textarea"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/0xjrr/bigtui/internal/completion"
 	"github.com/0xjrr/bigtui/internal/ui/text"
 	"github.com/0xjrr/bigtui/internal/ui/theme"
+	"github.com/charmbracelet/bubbles/textarea"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 const (
@@ -206,7 +207,7 @@ func (m model) cursorScreenPosition() (int, int) {
 	return row, lipgloss.Width(m.projectView()) + 3 + column
 }
 
-func (m model) overlayCompletion(view string) string {
+func (m model) overlayCompletion(view string) (string, image.Rectangle) {
 	popup := m.completionView()
 	popupWidth := lipgloss.Width(popup)
 	popupHeight := lipgloss.Height(popup)
@@ -219,7 +220,7 @@ func (m model) overlayCompletion(view string) string {
 	if row+popupHeight > len(lines) {
 		row = max(0, len(lines)-popupHeight)
 	}
-	return text.Overlay(view, popup, row, column)
+	return text.Overlay(view, popup, row, column), image.Rect(column, row, column+popupWidth, row+popupHeight)
 }
 
 func (m model) completionView() string {
