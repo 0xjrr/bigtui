@@ -156,7 +156,11 @@ func (m model) pickerView() string {
 	p := m.picker
 	width := max(20, min(86, m.width-10))
 	rows := max(1, min(11, m.height-12))
-	lines := []string{theme.Title(p.title) + theme.Dim(fmt.Sprintf("   %d matches", len(p.matches))), "", m.input.View(), ""}
+	count := fmt.Sprintf("%d matches", len(p.matches))
+	if len(p.matches) == 1 {
+		count = "1 match"
+	}
+	lines := []string{theme.Title(p.title) + theme.Dim("   "+count), "", m.input.View(), ""}
 	start := max(0, p.cursor-rows+1)
 	for i := start; i < min(start+rows, len(p.matches)); i++ {
 		a := p.entries[p.matches[i]]
