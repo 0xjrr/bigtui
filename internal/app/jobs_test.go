@@ -166,7 +166,7 @@ func TestBoundedPages(t *testing.T) {
 			t.Fatalf("view %v\n%s", size, view)
 		}
 		lines := strings.Split(m.renderResults(), "\n")
-		if !strings.Contains(lines[2], "1001") || strings.Index(lines[0], "customer_id") != strings.LastIndex(strings.Replace(lines[2], "›", " ", 1), "1001") {
+		if !strings.Contains(lines[2], "1001") || strings.Index(lines[0], "customer_id")+len("customer_id") != strings.LastIndex(strings.Replace(lines[2], "›", " ", 1), "1001")+len("1001") {
 			t.Fatalf("alignment %q", lines[2])
 		}
 	}

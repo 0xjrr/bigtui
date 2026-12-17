@@ -112,6 +112,7 @@ func (m *model) selectSearchResult() {
 	m.leftMode = 1
 	m.focus = focusProjects
 	m.reflow()
+	m.recent()
 	m.status = "Selected " + result.name
 }
 

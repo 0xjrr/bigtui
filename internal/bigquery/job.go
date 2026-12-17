@@ -2,6 +2,7 @@ package bigquery
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -211,13 +212,23 @@ func (j cloudJob) read(ctx context.Context, start uint64, size int) (Result, err
 		row := Row{Values: make([]string, len(values)), Null: make([]bool, len(values))}
 		for i, v := range values {
 			row.Values[i] = formatValue(v)
+			switch v.(type) {
+			case []bq.Value, map[string]bq.Value:
+				if b, err := json.Marshal(v); err == nil {
+					row.Values[i] = string(b)
+				}
+			}
 			row.Null[i] = v == nil
 		}
 		result.Rows = append(result.Rows, row)
 	}
 	for _, field := range it.Schema {
 		result.Columns = append(result.Columns, field.Name)
-		result.Types = append(result.Types, string(field.Type))
+		typ := string(field.Type)
+		if field.Repeated {
+			typ = "ARRAY"
+		}
+		result.Types = append(result.Types, typ)
 	}
 	result.Total = it.TotalRows
 	return result, nil

@@ -40,7 +40,7 @@ func (t *queryTab) running() bool {
 
 func (m *model) execute(mode string) tea.Cmd {
 	tab := m.activeQueryTab()
-	if len(m.projects) == 0 {
+	if m.billingProjectID() == "" {
 		m.status = "No project selected. Add a project first."
 		return nil
 	}
@@ -159,7 +159,7 @@ func (m *model) page(delta int) tea.Cmd {
 
 func (m *model) fetchPage(delta int, wheel bool) tea.Cmd {
 	t := m.activeQueryTab()
-	if t.running() || t.paging || t.job == nil || len(t.history) == 0 || t.history[len(t.history)-1].status != "done" {
+	if t.running() || t.paging || t.job == nil || len(t.history) > 0 && t.history[len(t.history)-1].status != "done" {
 		return nil
 	}
 	start := int64(t.result.Offset) + int64(delta*m.pageSize)
@@ -189,7 +189,9 @@ func (m *model) applyPage(msg pageResult) {
 	m.tabs[i].paging = false
 	if msg.err == nil {
 		m.tabs[i].firstPageFailed = false
-		m.tabs[i].history[msg.history].rows = msg.result.Total
+		if msg.history >= 0 {
+			m.tabs[i].history[msg.history].rows = msg.result.Total
+		}
 		t := &m.tabs[i]
 		column, left := t.resultColumn, t.resultLeft
 		m.setResult(i, msg.result)

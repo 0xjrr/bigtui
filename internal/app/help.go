@@ -16,7 +16,7 @@ func (m model) helpView() string {
 }
 
 func helpLines() []string {
-	return []string{
+	lines := []string{
 		theme.Title("GENERAL"),
 		"tab / shift+tab     move focus",
 		"left click          focus a panel",
@@ -90,4 +90,10 @@ func helpLines() []string {
 		"pgup/pgdown        scroll one page",
 		"esc/?/q            close help and return to the TUI",
 	}
+
+	lines = append(lines, "", theme.Title("COMMAND PALETTE · CTRL+P"))
+	for _, a := range actions() {
+		lines = append(lines, a.key+"  "+a.name)
+	}
+	return lines
 }

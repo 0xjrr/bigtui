@@ -14,6 +14,7 @@ import (
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	project := m.billingProjectID()
+	oldID, oldSQL := m.activeQueryTab().id, m.activeQueryTab().editor.value
 	cmd := m.update(msg)
 	if _, ok := m.client.(bigquery.Analyzer); !ok {
 		return m, cmd
@@ -26,7 +27,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Include paste, completions, history and Explorer inserts. A cursor
 	// movement or blink with unchanged SQL must not trigger a dry run.
 	tab := m.activeQueryTab()
-	if len(m.projects) > 0 && tab.analysisSQL != tab.editor.Value() {
+	if tab.id == oldID && oldSQL != tab.editor.value {
+		tab.deferEstimate = false
+	}
+	if !tab.deferEstimate && m.billingProjectID() != "" && tab.analysisSQL != tab.editor.Value() {
 		cmd = tea.Batch(cmd, m.analyzeQuery())
 	}
 	return m, cmd
@@ -34,6 +38,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *model) update(msg tea.Msg) tea.Cmd {
 	switch message := msg.(type) {
+	case columnsLoaded:
+		if m.schemas == nil {
+			return nil
+		}
+		if message.err != nil {
+			delete(m.schemas, message.path)
+			m.status = "Column lookup failed · " + message.err.Error()
+			return nil
+		}
+		m.schemas[message.path] = message.cols
+		t := m.activeQueryTab()
+		if t.id == message.tabID && t.editor.value == message.sql && t.editor.pos == message.cursor && m.focus == focusEditor && m.picker.title == "" && m.prompt == "" {
+			return m.refreshCompletion()
+		}
+		return nil
+	case taskDone:
+		m.finishTask(message)
+		return nil
+	case clipboardResult:
+		m.status = string(message)
+		return nil
 	case tea.WindowSizeMsg:
 		m.resize(message.Width, message.Height)
 	case tea.MouseMsg:
@@ -96,7 +121,7 @@ func (m *model) forwardToFocus(msg tea.Msg) tea.Cmd {
 		if _, ok := msg.(tea.KeyMsg); !ok {
 			return command
 		}
-		if a, b := tab.editor.selection(); a != b {
+		if a, b := tab.editor.selection(); a != b || len(tab.editor.cursors) > 0 {
 			m.closeCompletion()
 			return command
 		}
@@ -148,6 +173,7 @@ func (m *model) applyQueryResult(msg queryFinished) {
 		record.status = "done"
 		record.rows = msg.result.Total
 	}
+	m.remember(tab, *record)
 	if msg.history != len(tab.history)-1 {
 		return
 	}
@@ -213,6 +239,7 @@ func (m *model) applyProjects(msg projectsLoaded) bool {
 	m.projectScroll = 0
 	m.updateProjectScroll()
 	m.status = fmt.Sprintf("Ready. Loaded %d projects.", len(msg.projects))
+	m.chooseProject()
 	return false
 }
 
@@ -273,6 +300,7 @@ func (m *model) applyResource(msg resourceLoaded) bool {
 	if msg.childIndex < 0 || msg.childIndex >= len(dataset.Children) {
 		return false
 	}
+	delete(m.schemas, m.projects[msg.projectIndex].ID+"."+dataset.Name+"."+msg.resource.Name)
 	dataset.Children[msg.childIndex] = msg.resource
 	m.status = "Loaded details for " + msg.resource.Name
 	return false
