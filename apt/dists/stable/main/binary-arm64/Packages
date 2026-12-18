@@ -1,0 +1,15 @@
+Package: bigtui
+Version: 1.4.0
+Architecture: arm64
+Maintainer: 0xjrr
+Installed-Size: 19904
+Homepage: https://github.com/0xjrr/bigtui
+Priority: optional
+Section: 
+Filename: pool/main/b/bigtui/bigtui_1.4.0_arm64.deb
+Size: 6993324
+SHA256: aeb119774aec7be70ec7741afc7f7aa2608dc786d1dcd871c599ed3221c705bf
+SHA1: e278770731c71c6060948c4719c1a4e849808f0a
+MD5sum: 8437a6d01533f22ba88fde75da6ff3ca
+Description: Keyboard-first terminal workspace for querying BigQuery
+

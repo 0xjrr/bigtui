@@ -1,0 +1,44 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: bigtui
+Label: bigtui
+Codename: stable
+Date: Fri, 18 Dec 2026 19:47:33 UTC
+Architectures: amd64 arm64
+Components: main
+MD5Sum:
+ cda379e77fb45d8bf840da4d5d7ec863 459 main/binary-amd64/Packages
+ eff5ad1f71b92bda607e28f735fb3e4d 349 main/binary-amd64/Packages.gz
+ cb03e58d57792946ae3561ec67883dbf 65 main/binary-amd64/Release
+ 3b5decd72d9e229e05154e9e639267da 459 main/binary-arm64/Packages
+ af171d1492e62143f062a8e8e7d9358c 352 main/binary-arm64/Packages.gz
+ 3f0a3108d6aff72400d049b4d2752cda 65 main/binary-arm64/Release
+SHA1:
+ b43c3e9fb5020da61d31577b3b510399f0fb3c4c 459 main/binary-amd64/Packages
+ 8af93166dc4788f19456fa6bc8d860e47547731f 349 main/binary-amd64/Packages.gz
+ e5193f0c4bb44bfb6d49c9fbd0a50121f0b38946 65 main/binary-amd64/Release
+ 09e92ad2df2a6b2767d56f68a6a0885b9b77c2eb 459 main/binary-arm64/Packages
+ 2f6694219c4d288cff00e39c24c13d93caa47343 352 main/binary-arm64/Packages.gz
+ f63298c8e0620372561ad5fc1e9b557338887b0e 65 main/binary-arm64/Release
+SHA256:
+ 79ee1a8dea0e95fbfe2479233d8036e5a0fc8aec9e28c0282819fe7d4fcca7fb 459 main/binary-amd64/Packages
+ 8ed08c41e4773dc77c99beee6298a8aa6d895b6510c4f85eb4d06f885b206795 349 main/binary-amd64/Packages.gz
+ e5a6355caa7707400830c89b56080a397cc185a8cd83d6fbd2acfd8247747589 65 main/binary-amd64/Release
+ 82ee0a031430cf25f35687d05ed8f3e4e5a4368be0e29f6c7ac16fba3f539f04 459 main/binary-arm64/Packages
+ 52ae06123a2187de94743c0d9b928ff1ac853858957091cd494e9bb61f5f876c 352 main/binary-arm64/Packages.gz
+ 7ab7bfd9c067ad02f3ea9fde59902e5167ca3fec6ceedfd7826247fa06ed61bb 65 main/binary-arm64/Release
+-----BEGIN PGP SIGNATURE-----
+
+iQGzBAEBCgAdFiEEaFrxDjiRRed+I3UyyMEzBat2vfsFAmsljdUACgkQyMEzBat2
+vftSOwv/aFnNbub+Z1SNcSYVH7YBMzB8+1f1YW4HkuplSyerrBYZfOrv39rnvU6I
+R1JprURqZQ9HdnM/fBC62lcRi0nKgN+A7LP725O+XC0frHRWVt1e5Bo+5VqMWReD
+HbmcueRIpAx35rsAp28fi3sM+cEplQX0k/CfpIodSkY4+X+iT20Vlph+FFGbqFui
+SRLfcpeBRYPrEBVX2zttZCoVQidbnBLVy1fnG65lRyY1fCUO1o+Lo8GkqqGdKcCD
+UPww7iVf5KpO7FaQeQRIEaEAbfz1UVAt1XkjDuXxSPKET7pYJgPPDGp9tiEdIpDe
+CsPEDHxiwt3zC5VN8wTo6wCz34gxtd7odutB17TPHlYSX44Ex+E0Dm+Hireb550G
+Hm3II6yYMnKRIQtdm4w1tSHeqomKZmGzofMIYbBs9P1FRVYaU4UMIpB5drwAKEqH
+w/vmDmlE49XxN4aQ3E9QwAzNKHCYVBWRvCcsVF4gmDg3PG5ozvi9Gg0lCtt7CNMv
+6AZCrGRT
+=6yk9
+-----END PGP SIGNATURE-----
