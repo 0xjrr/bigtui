@@ -40,7 +40,7 @@ func fitMap(data []Datum, w, h int, world bool) (viewport, float64) {
 		east = max(east, unwrap(x, cut))
 	}
 	// Equirectangular projection with local longitude scale and approximately
-	// square Braille dots. Avoid singular scales at high latitudes.
+	// square samples. Avoid singular scales at high latitudes.
 	mid := Point{(west + east) / 2, (north + south) / 2}
 	ratio := max(.01, math.Cos(mid.Y*math.Pi/180))
 	span := max((east-west)*ratio/float64(w-1), (north-south)/float64(h-1))

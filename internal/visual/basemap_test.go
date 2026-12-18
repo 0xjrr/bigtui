@@ -163,3 +163,43 @@ func TestWorldSeamAndZoomLimits(t *testing.T) {
 		t.Fatal("unable to zoom back in")
 	}
 }
+
+func TestMapRendersWithBlockCharacters(t *testing.T) {
+	london, _ := Parse("POINT(-0.1276 51.5072)")
+	data := []Datum{{Shape: london, Label: "London"}}
+	for _, zoom := range []int{0, 2, 4, 5, 6, 7, 8} {
+		camera := Camera{World: true, Zoom: zoom}
+		screen := strings.Join(Map(data, 0, 124, 34, camera), "\n")
+		// A terminal can show labels and the caption even if its font has
+		// no glyphs for the map itself. Check the actual raster output.
+		blocks := 0
+		for _, r := range screen {
+			if r >= 0x2800 && r <= 0x28ff {
+				t.Fatalf("zoom %d requires a Braille font", zoom)
+			}
+			if r >= 0x2580 && r <= 0x259f {
+				blocks++
+			}
+		}
+		if blocks < 20 || !strings.Contains(screen, "◆") {
+			t.Fatalf("zoom %d only drew %d map blocks", zoom, blocks)
+		}
+	}
+}
+
+func TestBlockQuadrants(t *testing.T) {
+	for x, column := range bits {
+		for y, bit := range column {
+			want := [2][2]rune{{'▘', '▖'}, {'▝', '▗'}}[x][y/2]
+			if got := blockGlyph(bit); got != want {
+				t.Errorf("sample %d,%d drew %c, want %c", x, y, got, want)
+			}
+		}
+	}
+	for i := 1; i <= 255; i++ {
+		r := blockGlyph(byte(i))
+		if r == ' ' || lipgloss.Width(string(r)) != 1 {
+			t.Fatalf("invalid glyph for %08b", i)
+		}
+	}
+}

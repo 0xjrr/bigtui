@@ -42,6 +42,19 @@ func Use(name string) error {
 	return nil
 }
 
+// MapColor keeps background features quieter than query markers even on
+// terminals that ignore the faint text attribute.
+func MapColor(darkColor, lightColor string) lipgloss.TerminalColor {
+	switch Current {
+	case terminal:
+		return lipgloss.NoColor{}
+	case light:
+		return lipgloss.Color(lightColor)
+	default:
+		return lipgloss.Color(darkColor)
+	}
+}
+
 func Cursor() lipgloss.Style {
 	if Current == terminal {
 		return lipgloss.NewStyle().Reverse(true)

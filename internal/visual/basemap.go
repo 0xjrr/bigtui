@@ -24,7 +24,7 @@ type Camera struct {
 
 type viewport struct {
 	center Point
-	sx, sy float64 // Braille dots per degree
+	sx, sy float64 // samples per degree
 	w, h   int
 }
 
@@ -187,16 +187,19 @@ func Legend() []string {
 func mapStyles() []lipgloss.Style {
 	muted := lipgloss.NewStyle().Foreground(theme.Current.Muted)
 	blue := lipgloss.NewStyle().Foreground(theme.Current.Keyword)
+	base := func(dark, light string) lipgloss.Style {
+		return lipgloss.NewStyle().Foreground(theme.MapColor(dark, light))
+	}
 	return []lipgloss.Style{
 		grid:           lipgloss.NewStyle().Foreground(theme.Current.Border),
-		land:           muted.Faint(true),
-		district:       muted.Faint(true),
-		road:           lipgloss.NewStyle().Foreground(theme.Current.Ink).Faint(true),
-		river:          blue.Faint(true),
-		highway:        lipgloss.NewStyle().Foreground(theme.Current.Literal).Faint(true),
-		province:       muted,
-		frontier:       muted,
-		coast:          blue,
+		land:           base("#314551", "#dce6ee"),
+		district:       base("#617483", "#899aab"),
+		road:           base("#8294a0", "#657784"),
+		river:          base("#508db6", "#3985b9"),
+		highway:        base("#63ac91", "#288163"),
+		province:       base("#627584", "#8195a3"),
+		frontier:       base("#536b79", "#a0b1bd"),
+		coast:          base("#5487a6", "#4d83a6"),
 		city:           muted,
 		fill:           lipgloss.NewStyle().Foreground(theme.Current.Literal).Faint(true),
 		stroke:         lipgloss.NewStyle().Foreground(theme.Current.Literal).Bold(true),

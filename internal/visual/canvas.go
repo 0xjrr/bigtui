@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// A Braille cell contains a 2 by 4 dot grid. Keep shape boundaries at
-// sub-cell resolution while text labels and point markers occupy whole cells.
+// Rasterize at 2 × 4 samples per terminal cell for square map pixels.
+// Labels and point markers occupy whole cells.
 type ink byte
 
 const (
@@ -170,7 +170,7 @@ func (c *canvas) polygon(rings [][]pixel, col ink) {
 		sort.Ints(crosses)
 		for i := 1; i < len(crosses); i += 2 {
 			for x := max(0, crosses[i-1]); x < min(c.w, crosses[i]); x++ {
-				if x%4 == y%4 {
+				if col == land || x%4 == y%4 {
 					c.dot(x, y, col)
 				}
 			}
@@ -227,8 +227,29 @@ func (c *canvas) label(p pixel, name string, active bool) {
 	}
 }
 
+// Many terminal fonts, including DejaVu Sans Mono, lack Braille glyphs.
+// Combine each pair of vertical samples into a Unicode block quadrant.
+// The index bits are top left, top right, bottom left, bottom right.
+func blockGlyph(dots byte) rune {
+	var mask byte
+	if dots&(bits[0][0]|bits[0][1]) != 0 {
+		mask |= 1
+	}
+	if dots&(bits[1][0]|bits[1][1]) != 0 {
+		mask |= 2
+	}
+	if dots&(bits[0][2]|bits[0][3]) != 0 {
+		mask |= 4
+	}
+	if dots&(bits[1][2]|bits[1][3]) != 0 {
+		mask |= 8
+	}
+	return [...]rune{' ', '▘', '▝', '▀', '▖', '▌', '▞', '▛', '▗', '▚', '▐', '▜', '▄', '▙', '▟', '█'}[mask]
+}
+
 func (c *canvas) render() []string {
 	styles := mapStyles()
+	shadeLand := theme.Monochrome() || styles[land].GetForeground() == (lipgloss.NoColor{})
 	rows := make([]string, c.h/4)
 	for y := range rows {
 		var line, run strings.Builder
@@ -247,8 +268,12 @@ func (c *canvas) render() []string {
 			switch {
 			case b.color == city || b.color >= point || b.mark != "":
 				run.WriteString(b.mark)
+			case b.color == district:
+				run.WriteRune('·')
+			case b.color == land && shadeLand:
+				run.WriteRune('░')
 			case b.dots > 0:
-				run.WriteRune(0x2800 + rune(b.dots))
+				run.WriteRune(blockGlyph(b.dots))
 			default:
 				run.WriteByte(' ')
 			}
