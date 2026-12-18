@@ -127,7 +127,7 @@ func (m model) panelTitle(f focus) string {
 	return theme.Dim("  " + focusLabel(f))
 }
 func (m model) promptView() string {
-	return theme.Modal(max(16, min(80, m.width-4)), 7).Render(lipgloss.JoinVertical(lipgloss.Left, theme.Title(m.prompt), "", m.input.View(), "", theme.Dim("Enter confirm   Esc close")))
+	return m.centerBox(lipgloss.JoinVertical(lipgloss.Left, theme.Title(m.prompt), "", m.input.View(), "", theme.Dim("Enter confirm   Esc close")), max(16, min(76, m.width-10)))
 }
 func (m *model) ask(label, value string, done func(*model, string) tea.Cmd) {
 	m.closeCompletion()
@@ -142,6 +142,9 @@ func (m *model) ask(label, value string, done func(*model, string) tea.Cmd) {
 	m.input.Focus()
 }
 func (m *model) promptKey(msg tea.KeyMsg) tea.Cmd {
+	if m.prompt == findPrompt && msg.String() == "ctrl+r" {
+		return m.replacement(m.input.Value())
+	}
 	switch msg.String() {
 	case "esc":
 		m.prompt = ""

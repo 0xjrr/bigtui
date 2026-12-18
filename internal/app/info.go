@@ -130,6 +130,12 @@ func (m model) childInfoLines(projectID, datasetName string, child project.Resou
 	if !child.DetailsLoaded {
 		return append(details, "Details  Loading...")
 	}
+	if len(child.Schema) > 0 {
+		details = append(details, "", "Schema")
+		for _, f := range child.Schema {
+			details = append(details, fmt.Sprintf("  %s  %s  %s  %s", f.Name, f.Type, f.Mode, f.Description))
+		}
+	}
 	details = append(details, resourceInfoLines(child)...)
 	details = append(details, m.viewQueryLines(child)...)
 	details = append(details, externalSourceLines(child)...)

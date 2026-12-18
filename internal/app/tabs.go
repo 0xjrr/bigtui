@@ -25,6 +25,10 @@ func (m *model) addTab() {
 }
 
 func (m *model) closeTab() {
+	if m.activeQueryTab().pinned {
+		m.status = "Unpin this tab before closing"
+		return
+	}
 	if len(m.tabs) == 1 {
 		m.status = "Cannot close the last tab."
 		return
@@ -32,6 +36,11 @@ func (m *model) closeTab() {
 	if _, ok := m.client.(bigquery.Runner); ok && m.activeQueryTab().running() {
 		m.status = "Running job · use F6 before closing this tab"
 		return
+	}
+	t := m.activeQueryTab()
+	m.closed = append(m.closed, closedQuery{t.title, t.editor.value, t.path, t.renamed})
+	if len(m.closed) > 20 {
+		m.closed = m.closed[len(m.closed)-20:]
 	}
 	m.activeQueryTab().invalidateAnalysis()
 	closed := m.tabs[m.activeTab].title

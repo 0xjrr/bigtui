@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/0xjrr/bigtui/internal/app"
@@ -20,5 +22,20 @@ func TestRejectInvalidJobOptions(t *testing.T) {
 		if _, err := newProgram(context.Background(), true, nil, opts); err == nil {
 			t.Fatalf("accepted %+v", opts)
 		}
+	}
+}
+
+func TestStartupFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	opts := app.Options{PageSize: 3, Project: "sandbox-reporting", SQLFile: filepath.Join(dir, "example.sql")}
+	if _, err := newProgram(context.Background(), true, nil, opts); err == nil {
+		t.Fatal("missing file accepted")
+	}
+	if err := os.WriteFile(opts.SQLFile, []byte("SELECT 1;"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newProgram(context.Background(), true, nil, opts); err != nil {
+		t.Fatal(err)
 	}
 }

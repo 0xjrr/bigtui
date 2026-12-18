@@ -20,7 +20,10 @@ type Project struct {
 	Resources []Resource
 }
 
+type Field struct{ Name, Type, Mode, Description string }
+
 type Resource struct {
+	Schema                 []Field
 	Name                   string
 	Kind                   string
 	Children               []Resource
@@ -56,8 +59,8 @@ func MockProjects() []Project {
 			Name:     "Sandbox Analytics",
 			Location: "US",
 			Resources: []Resource{
-				{Name: "events", Kind: "dataset", Children: []Resource{{Name: "customers", Kind: "table", DetailsLoaded: true, Columns: []string{"customer_id", "name", "segment"}, Preview: [][]string{{"1", "Ada Lovelace", "enterprise"}}}, {Name: "customer_order_totals", Kind: "view", DetailsLoaded: true, ViewQuery: "SELECT customer_id, name, SUM(amount) AS lifetime_value FROM orders GROUP BY customer_id, name"}, {Name: "partner_feed", Kind: "external", DetailsLoaded: true, ExternalSource: []string{"gs://partner-feed/events/*.parquet"}}}},
-				{Name: "warehouse", Kind: "dataset", Children: []Resource{{Name: "orders", Kind: "table", DetailsLoaded: true}}},
+				{Name: "events", Kind: "dataset", Children: []Resource{{Name: "customers", Kind: "table", DetailsLoaded: true, Schema: []Field{{"customer_id", "INTEGER", "REQUIRED", "Customer identifier"}, {"name", "STRING", "NULLABLE", "Display name"}, {"segment", "STRING", "NULLABLE", "Customer segment"}}, Columns: []string{"customer_id", "name", "segment"}, Preview: [][]string{{"1", "Ada Lovelace", "enterprise"}}}, {Name: "customer_order_totals", Kind: "view", DetailsLoaded: true, ViewQuery: "SELECT customer_id, name, SUM(amount) AS lifetime_value FROM orders GROUP BY customer_id, name"}, {Name: "partner_feed", Kind: "external", DetailsLoaded: true, ExternalSource: []string{"gs://partner-feed/events/*.parquet"}}}},
+				{Name: "warehouse", Kind: "dataset", Children: []Resource{{Name: "orders", Kind: "table", DetailsLoaded: true, Columns: []string{"order_id", "customer_id", "amount"}}}},
 			},
 		},
 		{
@@ -227,6 +230,16 @@ func (l *Loader) LoadResource(ctx context.Context, projectID, datasetID, tableID
 		RequirePartitionFilter: metadata.RequirePartitionFilter, ViewQuery: metadata.ViewQuery,
 		LegacySQL: metadata.UseLegacySQL,
 	}
+	for _, field := range metadata.Schema {
+		mode := "NULLABLE"
+		if field.Required {
+			mode = "REQUIRED"
+		} else if field.Repeated {
+			mode = "REPEATED"
+		}
+		resource.Schema = append(resource.Schema, Field{field.Name, string(field.Type), mode, field.Description})
+		resource.Columns = append(resource.Columns, field.Name)
+	}
 	if metadata.ExternalDataConfig != nil {
 		resource.Kind = "external"
 		resource.ExternalFormat = string(metadata.ExternalDataConfig.SourceFormat)
@@ -234,9 +247,6 @@ func (l *Loader) LoadResource(ctx context.Context, projectID, datasetID, tableID
 	} else {
 		if metadata.ViewQuery != "" {
 			resource.Kind = "view"
-		}
-		for _, field := range metadata.Schema {
-			resource.Columns = append(resource.Columns, field.Name)
 		}
 		rows := table.Read(ctx)
 		for len(resource.Preview) < 5 {
@@ -263,4 +273,19 @@ func (l *Loader) LoadResource(ctx context.Context, projectID, datasetID, tableID
 		resource.PartitionField = metadata.RangePartitioning.Field
 	}
 	return resource, nil
+}
+
+// LoadColumns reads schema metadata without fetching any table rows.
+func (l *Loader) LoadColumns(ctx context.Context, id, dataset, table string) ([]string, error) {
+	meta, err := l.service.Tables.Get(id, dataset, table).Fields("schema").Context(ctx).Do()
+	if err != nil {
+		return nil, err
+	}
+	var cols []string
+	if meta.Schema != nil {
+		for _, field := range meta.Schema.Fields {
+			cols = append(cols, field.Name)
+		}
+	}
+	return cols, nil
 }

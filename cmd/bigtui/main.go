@@ -13,13 +13,24 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+var version = "1.3.0-dev"
+
 func main() {
+	showVersion := flag.Bool("version", false, "print version and exit")
+	projectID := flag.String("project", "", "initial billing project ID")
+	file := flag.String("file", "", "open a SQL file without executing it")
+	flag.StringVar(file, "sql-file", "", "alias for --file")
+	history := flag.Bool("history", false, "enable private local run history")
 	mock := flag.Bool("mock", false, "use offline sample data and simulated query results")
 	limit := flag.Int64("max-bytes-billed", 0, "maximum bytes billed per query (0 uses the project default)")
 	size := flag.Int("page-size", 100, "rows per page (1–10000)")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("bigtui", version)
+		return
+	}
 
-	if err := run(context.Background(), *mock, app.Options{PageSize: *size, MaxBytesBilled: *limit}); err != nil {
+	if err := run(context.Background(), *mock, app.Options{Project: *projectID, SQLFile: *file, History: *history, PageSize: *size, MaxBytesBilled: *limit}); err != nil {
 		fmt.Fprintf(os.Stderr, "bigtui: %v\n", err)
 		os.Exit(1)
 	}
@@ -42,6 +53,13 @@ func newProgram(ctx context.Context, mock bool, client *bigquery.CloudClient, op
 	}
 	if opts.MaxBytesBilled < 0 {
 		return nil, fmt.Errorf("maximum bytes billed cannot be negative")
+	}
+	if opts.SQLFile != "" {
+		b, err := os.ReadFile(opts.SQLFile)
+		if err != nil {
+			return nil, err
+		}
+		opts.SQL = string(b)
 	}
 	if mock {
 		return app.NewProgram(bigquery.DemoClient{}, project.MockProjects(), nil, opts), nil

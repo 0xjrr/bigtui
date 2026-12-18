@@ -19,6 +19,7 @@ const (
 
 func (m *model) setResult(tabIndex int, result bigquery.Result) {
 	tab := &m.tabs[tabIndex]
+	tab.resultTools = resultTools{sortColumn: -1, frozen: tab.frozen}
 	tab.result = result
 	tab.resultRow, tab.resultColumn = 0, 0
 	tab.resultTop, tab.resultLeft = 0, 0
@@ -49,8 +50,13 @@ func (m model) resultView() string {
 	box := theme.Box(m.focus == focusResults).Width(width).Height(height).Render(m.renderResults())
 	title := m.panelTitle(focusResults)
 	t := m.activeQueryTab()
-	if n := len(t.result.Rows); n > 0 {
+	if t.source != nil {
+		title += theme.Dim(fmt.Sprintf("   Page view · %d/%d rows", len(t.result.Rows), len(t.source.Rows)))
+	} else if n := len(t.result.Rows); n > 0 {
 		title += theme.Dim(fmt.Sprintf("   %d–%d of %d", t.result.Offset+1, t.result.Offset+uint64(n), max(t.result.Total, uint64(n))))
+	}
+	if t.frozen > 0 {
+		title += theme.Dim(fmt.Sprintf("   Frozen · %d", t.frozen))
 	}
 	return lipgloss.JoinVertical(lipgloss.Left, ansi.Truncate(title, width+2, "…"), box)
 }
@@ -74,34 +80,38 @@ func (m model) renderResults() string {
 		}
 		return theme.Dim("  Run SQL to see results here")
 	}
-	widths := tab.columnWidths
-	offset, end := visibleResultColumns(tab, widths)
+	cols, widths := tab.displayColumns()
+	headers := make([]string, len(cols))
+	for j, c := range cols {
+		headers[j] = tab.result.Columns[c]
+		if numeric(tab.result, c) {
+			headers[j] = fmt.Sprintf("%*s", widths[j], headers[j])
+		}
+	}
 	padding := strings.Repeat(" ", tab.rowNumberWidth())
 	lines := []string{
-		padding + grid.Row(tab.result.Columns[offset:end], widths[offset:end]),
-		padding + grid.Separator(widths[offset:end]),
+		padding + grid.Row(headers, widths),
+		padding + grid.Separator(widths),
 	}
 	start, stop := visibleResultRows(tab)
 	for index := start; index < stop; index++ {
-		values := grid.Window(tab.result.Rows[index].Values, offset, end)
 		selected := tab.resultRow == index
-		cells := make([]string, 0, len(values))
-		for j, v := range values {
-			w := widths[offset+j]
-			cell := grid.Cell(v, w)
+		cells := make([]string, 0, len(cols))
+		for _, c := range cols {
+			cell := resultCell(tab, tab.result.Rows[index], c)
 			style := lipgloss.NewStyle()
 			if index%2 == 1 {
 				style = style.Background(theme.Panel)
 			}
 			if selected {
 				style = style.Foreground(theme.Accent)
-				if j+offset == tab.resultColumn {
+				if c == tab.resultColumn {
 					style = style.Reverse(true).Bold(true)
 				}
 			}
 			cells = append(cells, style.Render(cell))
 		}
-		line := fmt.Sprintf("%s%*d ", marker(selected, " ", "›"), tab.rowNumberWidth()-2, tab.result.Offset+uint64(index)+1) + strings.Join(cells, "  ")
+		line := fmt.Sprintf("%s%*d ", marker(selected, " ", "›"), tab.rowNumberWidth()-2, tab.rowNumber(index)) + strings.Join(cells, "  ")
 		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")

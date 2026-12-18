@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"image"
+	"time"
 
 	"strings"
 
@@ -36,23 +37,34 @@ func (m *model) refreshCompletion() tea.Cmd {
 		return nil
 	}
 	projectIndex := m.completionProjectIndex(parts)
+	request := completion.Request{Project: m.projectIDAt(projectIndex), SQL: sql, Cursor: cursor}
+	scope := completion.LocalScope(request, m.projects, m.schemas)
+	if scope.Exclusive || scope.HasSources && !completion.IsResourceContext(sql, cursor) {
+		m.setCompletionItems(m.itemsInScope(request, scope))
+		return m.fetchColumns(scope.Missing)
+	}
 	if command := m.ensureCatalogLoaded(projectIndex, parts, completion.IsResourceContext(sql, cursor)); command != nil {
 		return command
 	}
-	m.setCompletionItems(m.completionItemsFor(completion.Request{
-		Project: m.projectIDAt(projectIndex),
-		SQL:     sql,
-		Cursor:  cursor,
-	}))
+	m.setCompletionItems(m.itemsInScope(request, scope))
 	return nil
 }
 
 func (m model) completionItemsFor(request completion.Request) []completion.Item {
+	return m.itemsInScope(request, completion.LocalScope(request, m.projects, m.schemas))
+}
+func (m model) itemsInScope(request completion.Request, scope completion.Scope) []completion.Item {
+	if scope.Exclusive {
+		return scope.Items[:min(len(scope.Items), completionLimit)]
+	}
 	ctx := context.Background()
 	catalogItems, _ := completion.CatalogProvider{Catalog: m.projects}.Complete(ctx, request)
 	keywordItems, _ := completion.KeywordProvider{}.Complete(ctx, request)
 	functionItems, _ := completion.FunctionProvider{}.Complete(ctx, request)
-	items := completion.Merge(catalogItems, keywordItems, functionItems)
+	if scope.HasSources && !completion.IsResourceContext(request.SQL, request.Cursor) {
+		catalogItems = nil
+	}
+	items := completion.Merge(scope.Items, catalogItems, keywordItems, functionItems)
 	return items[:min(len(items), completionLimit)]
 }
 
@@ -227,4 +239,42 @@ func (m model) completionWidth(start, end int) int {
 		width = max(width, lipgloss.Width(item.Label)+lipgloss.Width(item.Detail)+5)
 	}
 	return min(width, completionMaxWidth)
+}
+
+type columnLoader interface {
+	LoadColumns(context.Context, string, string, string) ([]string, error)
+}
+type columnsLoaded struct {
+	path   string
+	cols   []string
+	err    error
+	tabID  int
+	sql    string
+	cursor int
+}
+
+func (m *model) fetchColumns(paths []string) tea.Cmd {
+	loader, ok := m.loader.(columnLoader)
+	if !ok {
+		return nil
+	}
+	if m.schemas == nil {
+		m.schemas = map[string][]string{}
+	}
+	for _, path := range paths {
+		parts := strings.Split(path, ".")
+		if _, exists := m.schemas[path]; exists || len(parts) != 3 || parts[2] == "" {
+			continue
+		}
+		m.schemas[path] = nil
+		t := m.activeQueryTab()
+		msg := columnsLoaded{path: path, tabID: t.id, sql: t.editor.value, cursor: t.editor.pos}
+		return func() tea.Msg {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			msg.cols, msg.err = loader.LoadColumns(ctx, parts[0], parts[1], parts[2])
+			return msg
+		}
+	}
+	return nil
 }

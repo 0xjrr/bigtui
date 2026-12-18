@@ -7,6 +7,11 @@ import (
 func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	key := msg.String()
 	switch {
+	case m.picker.title != "":
+		return m.pickerKey(msg), true
+	case m.inspector != "":
+		m.inspectKey(key)
+		return nil, true
 	case m.write.start != nil:
 		return m.writeKey(key), true
 	case m.prompt != "":
@@ -20,6 +25,10 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		m.handleHelpKey(key)
 		return nil, true
 	case key == "ctrl+c", key == "q" && m.focus != focusEditor:
+		if m.task.cancel != nil {
+			m.cancelTask()
+			return nil, true
+		}
 		return tea.Quit, true
 	case key == "f1", key == "?" && m.focus != focusEditor:
 		m.showHelp = !m.showHelp
@@ -27,6 +36,9 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	}
 	if command, stop := m.handleCompletionKey(key); stop {
+		return command, true
+	}
+	if command, stop := m.actionKey(key); stop {
 		return command, true
 	}
 	if command, stop := m.handleWorkspaceKey(key); stop {
@@ -93,18 +105,6 @@ func (m *model) handleCompletionKey(key string) (tea.Cmd, bool) {
 
 func (m *model) handleWorkspaceKey(key string) (tea.Cmd, bool) {
 	switch key {
-	case "f6":
-		return m.cancelRun(), true
-	case "f7":
-		m.editLimit()
-		return nil, true
-	case "f5", "f8":
-		if m.focus == focusEditor {
-			if key == "f8" {
-				return m.execute("selection"), true
-			}
-			return m.execute("statement"), true
-		}
 	case "pgup", "pgdown":
 		if m.focus == focusResults {
 			delta := 1
@@ -113,15 +113,6 @@ func (m *model) handleWorkspaceKey(key string) (tea.Cmd, bool) {
 			}
 			return m.page(delta), true
 		}
-	case "f9":
-		m.togglePanel(focusProjects)
-		return nil, true
-	case "f10":
-		m.togglePanel(focusHistory)
-		return nil, true
-	case "f4":
-		m.maximize()
-		return nil, true
 	case "alt+-", "alt+=":
 		delta := 2
 		if key == "alt+-" {
@@ -147,9 +138,6 @@ func (m *model) handleWorkspaceKey(key string) (tea.Cmd, bool) {
 			return nil
 		})
 		return nil, true
-	case "ctrl+s":
-		m.openSearch()
-		return nil, true
 	case "ctrl+h":
 		if m.focus != focusProjects {
 			return nil, false
@@ -167,12 +155,6 @@ func (m *model) handleWorkspaceKey(key string) (tea.Cmd, bool) {
 			return nil, false
 		}
 		m.insertSelectedReference()
-		return nil, true
-	case "ctrl+n":
-		m.addTab()
-		return nil, true
-	case "ctrl+w":
-		m.closeTab()
 		return nil, true
 	case "alt+left", "ctrl+left", "ctrl+shift+tab":
 		m.switchTab(-1)
@@ -263,6 +245,7 @@ func (m *model) confirmSelection() (tea.Cmd, bool) {
 		if len(m.projects) == 0 {
 			return nil, false
 		}
+		m.recent()
 		m.showInfo = true
 		m.previewRow, m.previewColumn = -1, -1
 		m.infoScroll = 0

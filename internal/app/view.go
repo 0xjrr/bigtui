@@ -18,6 +18,10 @@ func (m model) View() string {
 	switch {
 	case m.width == 0:
 		return "Starting bigtui..."
+	case m.picker.title != "":
+		return m.pickerView()
+	case m.inspector != "":
+		return m.inspectView()
 	case m.write.start != nil:
 		view, _, _ := m.writeView()
 		return view
@@ -84,6 +88,12 @@ func (m model) workspaceView() (string, workspaceBounds) {
 		detail = summary
 	}
 	status := m.status
+	if m.storageError != "" {
+		status = m.storageError + " · " + status
+	}
+	if m.task.cancel != nil {
+		status = m.task.label + " · Ctrl+P cancel · " + status
+	}
 	if v := tab.validation; v != "" && !strings.Contains(status, strings.TrimPrefix(v, "Invalid · ")) {
 		status += "   " + v
 	}
@@ -134,6 +144,9 @@ func (m model) tabView() string {
 			if name := sqlparse.TableTitle(tab.editor.Value()); name != "" {
 				title = name
 			}
+		}
+		if tab.pinned {
+			title = "★ " + title
 		}
 		labels[index] = fmt.Sprintf("%d %s", index+1, strings.Join(strings.Fields(title), " "))
 		naturalWidth += lipgloss.Width(labels[index]) + 2
@@ -243,8 +256,9 @@ func (m model) contextInfo() (string, string) {
 }
 
 func (m model) shortcutView() string {
-	hint := map[focus]string{focusEditor: "F5 Statement  F8 Selection  Ctrl+R Script  F6 Cancel  F7 Limit", focusProjects: "←/→ Tree  Enter Info", focusHistory: "Enter Load", focusResults: "PgUp/PgDn Pages  Arrows Move  F4 Zoom"}[m.focus]
-	return theme.Bright(ansi.Truncate(hint+"   F1 Help   Tab Focus   F9 Explorer   F10 History   Ctrl+S Search   Ctrl+N New tab   F2 Rename", m.width, "…"))
+	keys := map[focus][]string{focusEditor: {"f5", "f8", "ctrl+r", "ctrl+f"}, focusProjects: {"alt+e", "ctrl+s", "alt+v"}, focusResults: {"alt+i", "f4"}, focusHistory: {"alt+h"}}
+	hint := actionHints(append([]string{"ctrl+p"}, keys[m.focus]...)...)
+	return theme.Bright(ansi.Truncate(hint+"   F1 Help   Tab Focus   Ctrl+N New tab", m.width, "…"))
 }
 
 func focusLabel(current focus) string {

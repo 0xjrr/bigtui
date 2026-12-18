@@ -36,6 +36,10 @@ type runRecord struct {
 }
 
 type queryTab struct {
+	deferEstimate bool
+	pinned        bool
+	path          string
+	resultTools
 	job                bigquery.Job
 	cancelling, paging bool
 	firstPageFailed    bool
@@ -77,13 +81,21 @@ type projectRow struct {
 }
 
 type Options struct {
-	PageSize       int
-	MaxBytesBilled int64
+	SQLFile, SQL, Project string
+	History               bool
+	PageSize              int
+	MaxBytesBilled        int64
 }
 
 type model struct {
-	pageSize int
-	maxBytes int64
+	schemas map[string][]string
+	workspaceData
+	picker       picker
+	storageError string
+	task         backgroundTask
+	inspector    string
+	pageSize     int
+	maxBytes     int64
 	panels
 	write              writeConfirmation
 	prompt             string
@@ -152,8 +164,7 @@ func NewWithProjectsAndLoader(client bigquery.Client, projects []project.Project
 
 func NewProgram(client bigquery.Client, projects []project.Project, loader project.CatalogLoader, opts Options) *tea.Program {
 	m := initialModelWithProjectsAndLoader(client, projects, loader)
-	m.pageSize = clamp(opts.PageSize, 1, 10000)
-	m.maxBytes = opts.MaxBytesBilled
+	m.configure(opts)
 	return tea.NewProgram(m,
 		tea.WithAltScreen(), tea.WithMouseCellMotion())
 }
@@ -226,6 +237,9 @@ func (m *model) applyFocus() {
 func (m model) billingProjectID() string {
 	if m.billingProject >= 0 && m.billingProject < len(m.projects) {
 		return m.projects[m.billingProject].ID
+	}
+	if m.initialProject != "" {
+		return ""
 	}
 	return m.projectIDAt(m.active)
 }

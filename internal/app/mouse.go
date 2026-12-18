@@ -37,7 +37,15 @@ func (m *model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if m.prompt != "" || m.searchOpen || m.showHelp {
+	if m.inspector != "" {
+		if delta > 0 {
+			m.inspectKey("down")
+		} else if delta < 0 {
+			m.inspectKey("up")
+		}
+		return nil
+	}
+	if m.picker.title != "" || m.prompt != "" || m.searchOpen || m.showHelp {
 		return nil
 	}
 	if m.showInfo {
@@ -90,13 +98,19 @@ func (t *queryTab) selectCell(x, y int) {
 	if row < start || row >= stop || len(t.columnWidths) == 0 {
 		return
 	}
-	first, end := visibleResultColumns(*t, t.columnWidths)
-	col := grid.ColumnAt(t.columnWidths[first:end], x-t.rowNumberWidth())
+	cols, widths := t.displayColumns()
+	col := grid.ColumnAt(widths, x-t.rowNumberWidth())
 	if col < 0 {
 		return
 	}
-	t.resultTop, t.resultLeft = start, first
-	t.resultRow, t.resultColumn = row, first+col
+	t.resultTop, t.resultLeft = start, cols[0]
+	for _, c := range cols {
+		if c >= t.frozen {
+			t.resultLeft = c
+			break
+		}
+	}
+	t.resultRow, t.resultColumn = row, cols[col]
 }
 
 func (m *model) scrollResults(delta int) tea.Cmd {
@@ -126,6 +140,7 @@ func (m *model) clickProject(y int) tea.Cmd {
 	row := rows[i]
 	m.active, m.selectedDataset, m.selectedChild = row.project, row.dataset, row.child
 	if row.child >= 0 {
+		m.recent()
 		m.updateProjectScroll()
 		return nil
 	}

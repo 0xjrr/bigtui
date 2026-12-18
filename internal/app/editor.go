@@ -15,6 +15,7 @@ import (
 )
 
 type editor struct {
+	edits
 	anchor, top                 int
 	selecting                   bool
 	value                       string
@@ -24,6 +25,7 @@ type editor struct {
 
 func (e editor) Value() string { return e.value }
 func (e *editor) SetValue(s string) {
+	e.edits = edits{}
 	e.value = s
 	e.pos = len([]rune(s))
 	e.selecting = false
@@ -35,6 +37,8 @@ func (e editor) Focused() bool  { return e.focused }
 func (e *editor) CursorEnd()    { e.pos = len([]rune(e.value)) }
 func cursorOffset(e editor) int { return e.pos }
 func (e *editor) replace(a, b int, s string) {
+	e.checkpoint()
+	e.cursors = nil
 	r := []rune(e.value)
 	e.value = string(r[:a]) + s + string(r[b:])
 	e.pos = a + len([]rune(s))
@@ -147,6 +151,7 @@ func (e *editor) placeCursor(x, y int) {
 	if y < 0 || y >= e.height || e.top+y >= len(lines) {
 		return
 	}
+	e.cursors = nil
 	e.pos = e.positionOnLine(lines[e.top+y], max(0, x-e.gutter()))
 	e.selecting = false
 }
@@ -154,6 +159,9 @@ func (e *editor) placeCursor(x, y int) {
 func (e editor) Update(msg tea.Msg) (editor, tea.Cmd) {
 	k, ok := msg.(tea.KeyMsg)
 	if !ok || !e.focused {
+		return e, nil
+	}
+	if len(e.cursors) > 0 && e.multi(k) {
 		return e, nil
 	}
 	r := []rune(e.value)
@@ -242,6 +250,10 @@ func (e editor) render() (string, int, int) {
 	tokens := sqlparse.Tokens(e.value)
 	selStart, selEnd := e.selection()
 	r := []rune(e.value)
+	extra := map[int]bool{}
+	for _, p := range e.cursors {
+		extra[p] = true
+	}
 	var output []string
 	token := 0
 	for n := start; n < min(len(lines), start+height); n++ {
@@ -293,7 +305,7 @@ func (e editor) render() (string, int, int) {
 			}
 			if i >= selStart && i < selEnd {
 				kind = "selected"
-			} else if active && i == e.pos {
+			} else if active && i == e.pos || extra[i] && e.focused {
 				kind = "cursor"
 			}
 			if kind != last {
@@ -303,7 +315,7 @@ func (e editor) render() (string, int, int) {
 			part.WriteString(displayRune(r[i]))
 		}
 		flush()
-		if active && e.pos == l.end {
+		if active && e.pos == l.end || extra[l.end] && e.focused {
 			if lipgloss.ColorProfile() == termenv.Ascii {
 				b.WriteString("▏")
 			} else {

@@ -69,6 +69,16 @@ func (j *demoJob) Wait(ctx context.Context) (Stats, error) {
 }
 
 func (j *demoJob) Page(ctx context.Context, start uint64, size int) (Result, error) {
+	if j.sql == "details" {
+		r := Result{Columns: []string{"id", "name", "note", "profile"}, Types: []string{"INTEGER", "STRING", "STRING", "JSON"}, Total: 7, Offset: start}
+		names := []string{"Ada", "Grace", "東京", "Lin", "Zoe", "Ravi", "Ida"}
+		notes := []string{"", "", "line one\nline two", "a, b", "quoted \"text\"", "tab\tvalue", "NULL"}
+		for i := start; i < r.Total && len(r.Rows) < size; i++ {
+			profile := fmt.Sprintf(`{"customer":"%s","orders":[{"amount":42,"currency":"GBP"}],"description":"A long preview value that extends beyond the available column width."}`, names[i])
+			r.Rows = append(r.Rows, Row{Values: []string{fmt.Sprint(i + 1), names[i], notes[i], profile}, Null: []bool{false, false, i == 0, false}})
+		}
+		return r, nil
+	}
 	r, err := (OfflineClient{}).Query(ctx, "", j.sql)
 	if err != nil {
 		return Result{}, err

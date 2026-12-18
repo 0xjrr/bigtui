@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.3 (unreleased)
+
+- Added a searchable Ctrl+P palette, undo and redo, SQL formatting, find and replace, line comments, multiple cursors and SQL file controls.
+- Added alias and CTE suggestions, resource discovery, schema details, favorites, recent resources and explicit column lists.
+- Added a full cell inspector, numeric alignment, frozen columns, page search, filtering, sorting, clipboard commands and cancellable CSV, TSV and JSON exports.
+- Added query folders, tab pinning and reopening, cross-tab history, optional private history storage and startup options for project, SQL file and version.
+- Added a [guided offline demo](docs/v1.3/plan.md#guided-preview).
+
 ## v1.2 (unreleased)
 
 - Click to place the SQL cursor, toggle projects and datasets, select tables and highlight values in Results or the table preview. Scroll Explorer, table details and paged results with the mouse wheel.

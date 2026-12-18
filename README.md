@@ -6,7 +6,7 @@ A keyboard-first terminal workspace for querying BigQuery across projects, built
 
 [Compact terminal](docs/v1.1/compact.svg) · [Offline recording](docs/v1.1/demo.cast) (play with `asciinema play docs/v1.1/demo.cast`)
 
-F1 opens help. F2 names a tab. F4 expands results. Toggle Explorer and History with F9 and F10, and use Alt+- or Alt+= to resize a focused side panel. Tab cycles through visible panels. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
+**Ctrl+P** opens the command palette. F1 opens help. F2 names a tab. F4 expands results. Toggle Explorer and History with F9 and F10, and use Alt+- or Alt+= to resize a focused side panel. Tab cycles through visible panels. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
 
 ## Install
 
@@ -120,6 +120,41 @@ go run ./cmd/bigtui --mock
 ```
 
 Offline mode skips authentication and never contacts BigQuery. Try `SELECT 1` for a cache hit, `pages` for 1,025 sample rows, `slow` to try cancellation, `error` to see an error location and `large` to simulate a 5 TB estimate. Other queries show sample customer rows.
+
+### Productivity in v1.3
+
+Run `python3 docs/v1.3/guide.py` from this checkout for the [15-step offline walkthrough](docs/v1.3/plan.md#guided-preview). The lower pane explains each action. Press **N** to advance, **R** to replay, **B** to go back or **Q** to return to the watched preview. The guide uses temporary files, mock data and an isolated configuration directory.
+
+```sh
+go run ./cmd/bigtui --version
+go run ./cmd/bigtui --mock --project sandbox-analytics --page-size 3
+go run ./cmd/bigtui --mock --file report.sql
+```
+
+`--file` and `--sql-file` open SQL for editing. Loading a file leaves it unsubmitted and defers the first estimate until an edit. `--project` selects the initial billing project by ID. If it is unavailable, choose an accessible project with Ctrl+B in Explorer before running a query.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+P | Search commands by name or shortcut. Use arrows to choose, Enter to confirm and Esc to dismiss. |
+| Ctrl+O / Alt+S | Open a file in a new tab or save the active SQL. Type `OVERWRITE` to replace an existing file. |
+| Ctrl+Z / Ctrl+Y | Undo or redo in the active tab. |
+| Alt+Q / Alt+/ | Format SQL or toggle comments on the current line or selected lines. |
+| Ctrl+F / F3 | Find literal text and select the next match. In the find prompt, Ctrl+R switches to replacement. |
+| Alt+R | Replace all literal matches. Ctrl+Z undoes the entire change. |
+| Alt+D | Add a cursor on the next visual line. Repeat to add more. Type or delete across cursors. Esc returns to one. |
+| Alt+E | Insert a SELECT listing the selected table’s columns at the cursor. In Explorer, Ctrl+E inserts `SELECT *`. |
+| Alt+V | Toggle a favorite for the selected resource. |
+| Alt+I | Inspect the full result cell, including multiline and nested values. |
+| Alt+L / Alt+H | Search saved queries or run history across tabs. |
+| Alt+P / Alt+T | Pin or unpin the current tab, or reopen a recently closed query. |
+
+**Explorer.** Ctrl+S searches loaded resources. Use Ctrl+P and choose **Search unloaded resources in project** to list datasets and tables across the selected project. This can take multiple metadata requests. Use **Cancel export or catalog search** to stop. The palette also offers refresh, favorite and recent resources, copying qualified names and inserting a SELECT with explicit columns. Enter on a table shows its schema, including types, modes and descriptions when available.
+
+**Results.** In mock mode run `details` for seven rows containing Unicode, NULL, empty text and nested data. Choose a cell, then open Ctrl+P and search for `sort`, `filter`, `freeze`, `copy` or `export`. Sorting, searching and filtering operate on the loaded page and preserve source row numbers. Moving to a different page resets the page view. Freezing keeps leading columns visible as space permits. Copy a cell, row, page or full result. Tabular clipboard transfers use TSV and are capped at 16 MiB.
+
+**Export.** CSV, TSV and JSON exports stream the complete original result, including rows outside the filtered page. Choose a path and confirm any file replacement. A cancelled or failed export leaves the destination unchanged. Delimited files use `\N` for NULL. JSON uses native null, retains nested JSON and represents scalar values as text to preserve precision. For text that may contain a literal `\N`, use JSON for an unambiguous round trip.
+
+**Local data.** Save a query with **Save query in library** and a name such as `reports/monthly`. Saved SQL and favorites live in the `bigtui` directory under the OS user configuration directory. Recent resources, edits, pins and closed tabs stay in memory. Run history is in memory by default. `--history` opts into a private `history.json` file with the last 1,000 runs, including their SQL and billing project. With history enabled, choose **Clear run history** and type `CLEAR` to remove the file and clear open-tab history. History contains plaintext SQL, so avoid enabling it for sensitive queries.
 
 ### Query controls in v1.2
 

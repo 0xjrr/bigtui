@@ -16,7 +16,7 @@ func (m model) helpView() string {
 }
 
 func helpLines() []string {
-	return []string{
+	lines := []string{
 		theme.Title("GENERAL"),
 		"tab / shift+tab     move focus",
 		"left click          focus a panel",
@@ -40,7 +40,8 @@ func helpLines() []string {
 		"up/down            select project, dataset, table, or view",
 		"left/right         collapse or expand",
 		"ctrl+b             set billing project",
-		"ctrl+e             insert SELECT query for selected resource",
+		"ctrl+e             insert SELECT * for selected resource",
+		"alt+e              insert SELECT with explicit column names",
 		"ctrl+h             show/hide hidden datasets",
 		"enter              inspect selected resource",
 		"",
@@ -90,4 +91,10 @@ func helpLines() []string {
 		"pgup/pgdown        scroll one page",
 		"esc/?/q            close help and return to the TUI",
 	}
+
+	lines = append(lines, "", theme.Title("COMMAND PALETTE · CTRL+P"))
+	for _, a := range actions() {
+		lines = append(lines, a.key+"  "+a.name)
+	}
+	return lines
 }
