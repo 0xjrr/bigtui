@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5 (unreleased)
+
+- Added **Alt+A** for full-screen maps, bars, lines and scatter charts from the current result page. Pick columns by keyboard or mouse.
+- Added local WKT and GeoJSON previews for all seven BigQuery geometry families, including holes, separate parts and mixed collections.
+- Added the `atlas` mock fixture and a [guided offline tour](docs/v1.5/plan.md#guided-preview).
+
 ## v1.4 (unreleased)
 
 - Resize Explorer and History by dragging their faint vertical dividers or using `Alt+-` and `Alt+=`. Query Editor and Results stay aligned across all tabs.

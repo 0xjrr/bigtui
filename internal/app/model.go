@@ -81,6 +81,7 @@ type projectRow struct {
 }
 
 type model struct {
+	viz          *visualization
 	recovery     *recovery
 	sessionError string
 	drag         *sideDrag

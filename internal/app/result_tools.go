@@ -17,6 +17,7 @@ import (
 )
 
 type resultTools struct {
+	plot       *plotConfig
 	source     *bigquery.Result
 	indices    []int
 	filter     string

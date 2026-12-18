@@ -16,6 +16,10 @@ type sideDrag struct {
 }
 
 func (m *model) handleMouse(msg tea.MouseMsg) tea.Cmd {
+	if m.viz != nil {
+		m.visualMouse(msg)
+		return nil
+	}
 	if d := m.drag; d != nil {
 		if msg.Action == tea.MouseActionMotion && msg.Button == tea.MouseButtonLeft || msg.Action == tea.MouseActionRelease {
 			delta := msg.X - d.x

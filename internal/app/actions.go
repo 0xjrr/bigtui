@@ -52,6 +52,7 @@ func actions() []action {
 		{"Recent resources", "", simple(func(m *model) { m.resources(false) })},
 		{"Copy qualified resource name", "", func(m *model) tea.Cmd { return copyText(m.resourceName()) }},
 		{"Insert explicit column list", "alt+e", (*model).insertColumns},
+		{"Visualize results", "alt+a", simple((*model).visualize)},
 		{"Inspect cell", "alt+i", simple((*model).inspectCell)},
 		{"Freeze columns through selection or unfreeze", "", simple((*model).freeze)},
 		{"Search results on page", "", simple((*model).searchPage)},

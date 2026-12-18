@@ -14,6 +14,8 @@ func (OfflineClient) Query(_ context.Context, _ string, sql string) (Result, err
 	switch demoSQL(sql) {
 	case "":
 		return Result{}, errors.New("enter a query to preview results")
+	case "atlas":
+		return atlas(), nil
 	case "select 1":
 		return Result{Columns: []string{"value"}, Rows: []Row{{Values: []string{"1"}}}, Total: 1}, nil
 	case "error":

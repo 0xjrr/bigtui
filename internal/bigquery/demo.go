@@ -83,7 +83,9 @@ func (j *demoJob) Page(ctx context.Context, start uint64, size int) (Result, err
 	if err != nil {
 		return Result{}, err
 	}
-	r.Types = []string{"INTEGER", "STRING", "STRING", "INTEGER", "NUMERIC"}[:len(r.Columns)]
+	if len(r.Types) == 0 {
+		r.Types = []string{"INTEGER", "STRING", "STRING", "INTEGER", "NUMERIC"}[:len(r.Columns)]
+	}
 	if j.sql == "pages" {
 		r.Total = 1025
 	}
@@ -93,7 +95,9 @@ func (j *demoJob) Page(ctx context.Context, start uint64, size int) (Result, err
 	for i := start; i < r.Total && len(r.Rows) < size; i++ {
 		row := rows[i%uint64(len(rows))]
 		row.Values = append([]string(nil), row.Values...)
-		row.Values[0] = fmt.Sprint(i + 1)
+		if j.sql == "pages" {
+			row.Values[0] = fmt.Sprint(i + 1)
+		}
 		r.Rows = append(r.Rows, row)
 	}
 	return r, nil

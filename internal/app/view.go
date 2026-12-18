@@ -22,6 +22,8 @@ func (m model) screen() string {
 	switch {
 	case m.width == 0:
 		return "Starting bigtui..."
+	case m.viz != nil:
+		return m.visualView()
 	case m.picker.title != "":
 		return m.pickerView()
 	case m.inspector != "":
@@ -298,7 +300,10 @@ func (m model) shortcutView() string {
 		}
 		return theme.Emphasis(fmt.Sprintf("%s   %d columns   ·   Drag to resize", focusLabel(m.drag.panel), width))
 	}
-	keys := map[focus][]string{focusEditor: {"f5", "f8", "ctrl+r", "ctrl+f"}, focusProjects: {"alt+e", "ctrl+s", "alt+v"}, focusResults: {"alt+i", "f4"}, focusHistory: {"alt+h"}}
+	keys := map[focus][]string{focusEditor: {"f5", "f8", "ctrl+r", "ctrl+f"}, focusProjects: {"alt+e", "ctrl+s", "alt+v"}, focusResults: {"alt+a", "alt+i", "f4"}, focusHistory: {"alt+h"}}
+	if m.focus == focusEditor && len(m.activeQueryTab().result.Rows) > 0 {
+		keys[focusEditor] = append([]string{"alt+a"}, keys[focusEditor]...)
+	}
 	hint := m.actionHints(append([]string{"ctrl+p"}, keys[m.focus]...)...)
 	if m.focus == focusProjects || m.focus == focusHistory {
 		hint = "Drag or Alt+-/= resize   " + hint

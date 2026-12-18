@@ -121,6 +121,21 @@ go run ./cmd/bigtui --mock
 
 Offline mode skips authentication and never contacts BigQuery. Try `SELECT 1` for a cache hit, `pages` for 1,025 sample rows, `slow` to try cancellation, `error` to see an error location and `large` to simulate a 5 TB estimate. Other queries show sample customer rows.
 
+### Maps and charts in v1.5
+
+Run a query and press **Alt+A** from the editor or results to open **Visualize results** full screen. Try `atlas` with `bigtui --mock`. Run it with Ctrl+R, then press Alt+A. For a guided tour, run `python3 docs/v1.5/guide.py` from this checkout.
+
+| View | Assignments |
+| --- | --- |
+| 1 Map | Choose a geometry column and a label. Press F to isolate a row, `+` or `-` to zoom and `0` to fit the page. |
+| 2 Bars | Choose a category and a numeric measure. Each row has its own bar. |
+| 3 Line | Choose X and Y. Numeric X uses its value. Categories follow page order. |
+| 4 Scatter | Choose two numeric columns or plot one measure against row number. |
+
+Click a field to choose a column, or use Tab to switch fields and Enter to open the list. Left and Right cycle choices immediately. Up, Down and the mouse wheel browse rows. Esc dismisses the picker or returns to your workspace. To remap Alt+A, set `visualize_results` in `[keys]`.
+
+The [visualizer](docs/v1.5/plan.md) uses only the visible page, including its filters and sort order. It reads GEOGRAPHY, WKT and GeoJSON geometry objects locally. The map uses an approximate coordinate projection without external tiles. It draws points, lines, polygon rings, multipart shapes and mixed collections.
+
 ### Customization and recovery in v1.4
 
 Run `python3 docs/v1.4/guide.py` for a [self-paced offline demo](docs/v1.4/plan.md#guided-preview). The lower pane shows each command and what to look for. Press **N** to advance, **R** to replay, **B** to go back or **Q** to return to the watched preview.

@@ -9,6 +9,7 @@ Work through the releases in order, one local branch at a time. Start from the v
 | [v1.2](v1.2/plan.md) | `release/v1.2` | Query control, cost estimates and paged results | Verified locally |
 | [v1.3](v1.3/plan.md) | `release/v1.3` | Faster editing, data inspection, export and history | Verified locally |
 | [v1.4](v1.4/plan.md) | `release/v1.4` | Preferences, panel resizing, keybindings and session recovery | Verified locally |
+| [v1.5](v1.5/plan.md) | `release/v1.5` | Full-screen maps and customizable charts | Verified locally |
 
 ## Release workflow
 

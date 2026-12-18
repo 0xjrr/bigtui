@@ -7,6 +7,9 @@ import (
 func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	key := msg.String()
 	switch {
+	case m.viz != nil:
+		m.visualKey(key)
+		return nil, true
 	case m.picker.title != "":
 		return m.pickerKey(msg), true
 	case m.inspector != "":

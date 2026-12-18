@@ -14,7 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-var version = "1.4.0-dev"
+var version = "1.5.0-dev"
 
 func main() {
 	if err := start(os.Args[1:]); err != nil {
