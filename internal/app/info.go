@@ -95,7 +95,7 @@ func (m model) infoLayout() infoLayout {
 			for j, v := range cells {
 				cell := grid.Cell(v, group[j])
 				if row == m.previewRow && first+j == m.previewColumn {
-					cells[j] = lipgloss.NewStyle().Foreground(theme.Accent).Bold(true).Reverse(true).Render(cell)
+					cells[j] = lipgloss.NewStyle().Foreground(theme.Current.Accent).Bold(true).Reverse(true).Render(cell)
 				} else {
 					cells[j] = theme.Dim(cell)
 				}

@@ -74,12 +74,41 @@ func actions() []action {
 	}
 }
 
+func (m model) actions() []action {
+	list := actions()
+	for i, a := range list {
+		if key, ok := m.bindings[actionID(a)]; ok {
+			list[i].key = key
+		}
+	}
+	return list
+}
+
+// Resolve hints by the original shortcut so swaps work in both directions.
+func (m model) binding(original string) string {
+	if len(m.bindings) > 0 {
+		for _, a := range actions() {
+			if a.key == original {
+				if key, ok := m.bindings[actionID(a)]; ok {
+					return key
+				}
+				break
+			}
+		}
+	}
+	return original
+}
+
+func (m model) label(original string) string {
+	return shortcutCase.Replace(strings.ToUpper(m.binding(original)))
+}
+
 func (m *model) actionKey(key string) (tea.Cmd, bool) {
-	for _, a := range actions() {
+	for _, a := range m.actions() {
 		if a.key == "" || key != a.key {
 			continue
 		}
-		if (key == "ctrl+r" || key == "f5" || key == "f8") && m.focus != focusEditor {
+		if (a.name == "Run script" || a.name == "Run statement" || a.name == "Run selection") && m.focus != focusEditor {
 			return nil, false
 		}
 		m.closeCompletion()
@@ -95,7 +124,7 @@ type picker struct {
 	cursor  int
 }
 
-func (m *model) palette() { m.pick("COMMANDS", actions()[1:]) }
+func (m *model) palette() { m.pick("COMMANDS", m.actions()[1:]) }
 
 func (m *model) pick(title string, entries []action) {
 	m.closeCompletion()
@@ -131,7 +160,7 @@ func (m *model) filterPicker() {
 func (m *model) pickerKey(key tea.KeyMsg) tea.Cmd {
 	p := &m.picker
 	switch key.String() {
-	case "esc", "ctrl+p":
+	case "esc", m.binding("ctrl+p"):
 		m.picker = picker{}
 	case "up":
 		p.cursor = max(0, p.cursor-1)
@@ -186,14 +215,14 @@ func (m model) centerBox(body string, width int) string {
 
 var shortcutCase = strings.NewReplacer("CTRL+", "Ctrl+", "ALT+", "Alt+")
 
-func actionHints(keys ...string) string {
+func (m model) actionHints(keys ...string) string {
 	labels := map[string]string{}
 	for _, a := range actions() {
 		labels[a.key] = a.name
 	}
 	parts := []string{}
 	for _, key := range keys {
-		parts = append(parts, shortcutCase.Replace(strings.ToUpper(key))+" "+labels[key])
+		parts = append(parts, m.label(key)+" "+labels[key])
 	}
 	return strings.Join(parts, "  ")
 }

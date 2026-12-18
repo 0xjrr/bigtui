@@ -16,6 +16,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	project := m.billingProjectID()
 	oldID, oldSQL := m.activeQueryTab().id, m.activeQueryTab().editor.value
 	cmd := m.update(msg)
+	if m.recovery != nil {
+		cmd = tea.Batch(cmd, m.scheduleSave())
+	}
 	if _, ok := m.client.(bigquery.Analyzer); !ok {
 		return m, cmd
 	}
@@ -38,6 +41,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *model) update(msg tea.Msg) tea.Cmd {
 	switch message := msg.(type) {
+	case saveDrafts:
+		m.checkpointSession()
+		return nil
 	case columnsLoaded:
 		if m.schemas == nil {
 			return nil
@@ -105,6 +111,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 	case tea.KeyMsg:
+		m.drag = nil
 		if command, stop := m.handleKey(message); stop {
 			return command
 		}
@@ -121,6 +128,10 @@ func (m *model) forwardToFocus(msg tea.Msg) tea.Cmd {
 		if _, ok := msg.(tea.KeyMsg); !ok {
 			return command
 		}
+		if m.vim && m.normal {
+			m.closeCompletion()
+			return command
+		}
 		if a, b := tab.editor.selection(); a != b || len(tab.editor.cursors) > 0 {
 			m.closeCompletion()
 			return command
@@ -131,10 +142,17 @@ func (m *model) forwardToFocus(msg tea.Msg) tea.Cmd {
 }
 
 func (m *model) resize(width, height int) {
+	m.drag = nil
 	m.width, m.height = width, height
+	if width >= 100 {
+		m.compactPanel = nil
+	}
 	m.searchInput.Width = max(1, width-12)
 	if !m.layout().visible(m.focus) {
 		m.focus = focusEditor
+		if m.maximized {
+			m.focus = focusResults
+		}
 		m.applyFocus()
 	}
 	for index := range m.tabs {

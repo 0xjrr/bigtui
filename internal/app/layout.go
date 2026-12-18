@@ -11,7 +11,8 @@ type layout struct {
 	width, editorHeight, resultHeight, sideHeight int
 }
 type panels struct {
-	leftMode, rightMode   int // -1 hidden, 0 automatic, 1 open
+	compactPanel          *focus // temporary side panel in terminals narrower than 100 columns
+	leftMode, rightMode   int    // -1 hidden, 0 automatic, 1 open
 	leftWidth, rightWidth int
 	maximized             bool
 	previous              focus
@@ -34,9 +35,12 @@ func (m model) layout() layout {
 	if !m.maximized {
 		l.explorer = m.leftMode > 0 || m.leftMode == 0 && m.width >= 100
 		l.history = m.rightMode > 0 || m.rightMode == 0 && m.width >= 140
-		if m.width < 100 && l.explorer && l.history {
-			l.history = m.focus == focusHistory
-			l.explorer = !l.history
+		if m.width < 100 {
+			if m.compactPanel != nil {
+				l.explorer, l.history = *m.compactPanel == focusProjects, *m.compactPanel == focusHistory
+			} else if l.explorer {
+				l.history = false
+			}
 		}
 		if l.explorer {
 			l.width -= m.projectPanelWidth() + 3
@@ -80,25 +84,33 @@ func (m *model) reflow() {
 }
 func (m *model) togglePanel(panel focus) {
 	m.maximized = false
-	mode := &m.leftMode
-	if panel == focusHistory {
-		mode = &m.rightMode
-	}
 	if m.layout().visible(panel) {
-		*mode = -1
+		if m.width < 100 && m.compactPanel != nil {
+			m.compactPanel = nil
+		} else if panel == focusHistory {
+			m.rightMode = -1
+		} else {
+			m.leftMode = -1
+		}
 		if m.focus == panel {
 			m.focus = focusEditor
 		}
 	} else {
-		if m.width < 100 {
-			m.leftMode = -1
-			m.rightMode = -1
-		}
-		*mode = 1
-		m.focus = panel
+		m.openPanel(panel)
 	}
 	m.reflow()
 }
+func (m *model) openPanel(panel focus) {
+	if m.width < 100 {
+		m.compactPanel = &panel
+	} else if panel == focusHistory {
+		m.rightMode = 1
+	} else {
+		m.leftMode = 1
+	}
+	m.focus = panel
+}
+
 func (m *model) maximize() {
 	if m.maximized {
 		m.focus = m.previous
@@ -112,9 +124,27 @@ func (m *model) maximize() {
 func (m *model) resizeSide(delta int) {
 	switch m.focus {
 	case focusProjects:
-		m.leftWidth = clamp(m.projectPanelWidth()+delta, 18, 50)
+		m.setSideWidth(focusProjects, m.projectPanelWidth()+delta)
 	case focusHistory:
-		m.rightWidth = clamp(m.historyPanelWidth()+delta, 22, 50)
+		m.setSideWidth(focusHistory, m.historyPanelWidth()+delta)
+	}
+}
+
+func (m *model) setSideWidth(panel focus, width int) {
+	// Keep the other sidebar fixed. Both central panels use layout().width.
+	switch panel {
+	case focusProjects:
+		width = clamp(width, 18, max(18, min(50, m.width/3)))
+		if width == m.projectPanelWidth() {
+			return
+		}
+		m.leftWidth = width
+	case focusHistory:
+		width = clamp(width, 22, max(22, min(50, m.width/3)))
+		if width == m.historyPanelWidth() {
+			return
+		}
+		m.rightWidth = width
 	default:
 		return
 	}

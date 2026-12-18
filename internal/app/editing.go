@@ -51,7 +51,7 @@ func (m *model) edit() *editor {
 
 func (m *model) formatSQL() {
 	e := m.edit()
-	formatted := sqlparse.Format(e.value)
+	formatted := sqlparse.FormatWith(e.value, m.settings.KeywordCase, m.settings.Indent)
 	if formatted != e.value {
 		e.replace(0, len([]rune(e.value)), formatted)
 	}
@@ -120,7 +120,7 @@ func (m *model) findNext() {
 	e.pos = e.anchor + len([]rune(m.find))
 	e.selecting = true
 	e.cursors = nil
-	m.status = "Match selected · F3 next"
+	m.status = "Match selected · " + m.label("f3") + " next"
 }
 
 func (m *model) replaceText() {
@@ -139,7 +139,7 @@ func (m *model) replacement(old string) tea.Cmd {
 			return nil
 		}
 		e.replace(0, len([]rune(e.value)), strings.ReplaceAll(e.value, old, s))
-		m.status = "Replaced all matches · Ctrl+Z undo"
+		m.status = "Replaced all matches · " + m.label("ctrl+z") + " undo"
 		return nil
 	})
 	return nil

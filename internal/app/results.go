@@ -101,10 +101,10 @@ func (m model) renderResults() string {
 			cell := resultCell(tab, tab.result.Rows[index], c)
 			style := lipgloss.NewStyle()
 			if index%2 == 1 {
-				style = style.Background(theme.Panel)
+				style = style.Background(theme.Current.Panel)
 			}
 			if selected {
-				style = style.Foreground(theme.Accent)
+				style = style.Foreground(theme.Current.Accent)
 				if c == tab.resultColumn {
 					style = style.Reverse(true).Bold(true)
 				}

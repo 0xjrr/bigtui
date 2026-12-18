@@ -10,7 +10,26 @@ import (
 
 const wheelRows = 3
 
+type sideDrag struct {
+	panel    focus
+	x, width int
+}
+
 func (m *model) handleMouse(msg tea.MouseMsg) tea.Cmd {
+	if d := m.drag; d != nil {
+		if msg.Action == tea.MouseActionMotion && msg.Button == tea.MouseButtonLeft || msg.Action == tea.MouseActionRelease {
+			delta := msg.X - d.x
+			if d.panel == focusHistory {
+				delta = -delta
+			}
+			m.setSideWidth(d.panel, d.width+delta)
+			if msg.Action == tea.MouseActionRelease {
+				m.drag = nil
+			}
+			return nil
+		}
+		m.drag = nil
+	}
 	point := image.Pt(msg.X, msg.Y)
 	if msg.Action != tea.MouseActionPress || !point.In(image.Rect(0, 0, m.width, m.height)) {
 		return nil
@@ -57,6 +76,27 @@ func (m *model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 	point.Y += max(0, lipgloss.Height(view)-m.height)
 	if point.In(bounds.popup) {
 		return nil
+	}
+	if delta == 0 {
+		// The divider and the full inner border share the same drag target.
+		for _, panel := range []focus{focusProjects, focusHistory} {
+			box := bounds.panels[panel]
+			if box.Empty() || point.Y <= box.Min.Y || point.Y >= box.Max.Y {
+				continue
+			}
+			edge := box.Max.X - 1
+			if panel == focusHistory {
+				edge = box.Min.X - 1
+			}
+			if point.X == edge || point.X == edge+1 {
+				m.drag = &sideDrag{panel, point.X, box.Dx() - 2}
+				if point.In(box) {
+					m.focus = panel
+					m.applyFocus()
+				}
+				return nil
+			}
+		}
 	}
 	for index, box := range bounds.panels {
 		if !point.In(box) {

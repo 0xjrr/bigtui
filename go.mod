@@ -4,6 +4,7 @@ go 1.21
 
 require (
 	cloud.google.com/go/bigquery v1.60.0
+	github.com/BurntSushi/toml v1.5.0
 	github.com/charmbracelet/bubbles v0.20.0
 	github.com/charmbracelet/bubbletea v1.3.4
 	github.com/charmbracelet/lipgloss v1.0.0

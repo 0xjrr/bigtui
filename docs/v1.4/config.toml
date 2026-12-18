@@ -1,0 +1,27 @@
+# bigtui v1.4 defaults. Remove the # on a binding to enable it.
+theme = "dark"          # dark, light, terminal
+project = ""            # optional initial billing project ID
+page_size = 100         # 1–10000
+max_bytes_billed = 0    # 0 uses the project default
+vim = false
+history = false         # writes run history including SQL when enabled
+restore_session = false # writes open drafts including SQL when enabled
+
+[editor]
+line_numbers = true
+highlight = true
+keyword_case = "upper"  # upper, lower, preserve
+indent = 2              # 1–8 spaces per nesting level
+validation_ms = 400     # 0–10000, 0 estimates immediately after an edit
+
+[panels]
+explorer = "auto"       # auto, show, hide
+history = "auto"
+explorer_width = 0      # automatic, or 18–50 columns
+history_width = 0       # automatic, or 22–50 columns
+
+[keys]
+# command_palette = "alt+m"
+# format_sql = "f12"
+# insert_explicit_column_list = "alt+g"
+# copy_cell = "alt+c"

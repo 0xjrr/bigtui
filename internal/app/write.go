@@ -35,9 +35,9 @@ func (m *model) writeKey(key string) tea.Cmd {
 func writeButton(label string, selected bool) string {
 	style := lipgloss.NewStyle().Bold(true)
 	if selected {
-		return style.Foreground(theme.Panel).Background(theme.Accent).Render(" ▸ " + label + "  ")
+		return style.Foreground(theme.Current.Panel).Background(theme.Current.Accent).Render(" ▸ " + label + "  ")
 	}
-	return style.Foreground(theme.Ink).Background(theme.Panel).Render("   " + label + "  ")
+	return style.Foreground(theme.Current.Ink).Background(theme.Current.Panel).Render("   " + label + "  ")
 }
 
 // Render the button row and compute its hit targets from the same dimensions.
