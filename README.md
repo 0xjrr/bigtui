@@ -10,7 +10,7 @@ A keyboard-first terminal workspace for querying BigQuery across projects, built
 
 ## Install
 
-The latest production release is [v1.0.0](https://github.com/0xjrr/bigtui/releases/latest). Release binaries are standalone; Go is not required to run them.
+[Download the latest stable release](https://github.com/0xjrr/bigtui/releases/latest) or use a package manager below. Release binaries are standalone.
 
 ### Homebrew
 
@@ -28,58 +28,56 @@ scoop install bigtui
 
 ### WinGet (Windows)
 
-```powershell
-winget install --id 0xjrr.bigtui
-```
+The [initial catalog submission](https://github.com/microsoft/winget-pkgs/pull/510874) is pending. Until `winget search --id 0xjrr.bigtui --exact` finds it, use Scoop or download the Windows ZIP. Once listed, run `winget install --id 0xjrr.bigtui --exact`.
 
-### Debian or Ubuntu
+### Linux packages
 
-Download the `.deb` package for your architecture from the [release page](https://github.com/0xjrr/bigtui/releases/latest), then install it with:
+The project maintains signed APT and RPM repositories for AMD64 and ARM64. The signing key fingerprint is `685AF10E389145E77E237532C8C13305AB76BDFB`. If you previously added the ricardoribeiro.dev repositories, replace those entries with the instructions below.
 
-```sh
-sudo apt install ./bigtui_1.0.0_linux_amd64.deb
-```
+#### Debian and Ubuntu (APT)
 
-For ARM64 systems, use the `linux_arm64` package instead.
-
-### Fedora, RHEL, or compatible systems
-
-Download the `.rpm` package for your architecture from the [release page](https://github.com/0xjrr/bigtui/releases/latest), then install it with:
+Run these commands once with `curl` and `gpg` installed. Check the displayed fingerprint against the one above before installing the key.
 
 ```sh
-sudo dnf install ./bigtui_1.0.0_linux_amd64.rpm
+base=https://raw.githubusercontent.com/0xjrr/bigtui/linux-packages/apt
+curl -fsSL "$base/bigtui-archive-keyring.asc" -o bigtui.asc
+gpg --show-keys --fingerprint bigtui.asc
 ```
 
-For repository-based updates, add the bigtui RPM repository:
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo install -m 0644 bigtui.asc /etc/apt/keyrings/bigtui.asc
+echo "deb [signed-by=/etc/apt/keyrings/bigtui.asc] https://raw.githubusercontent.com/0xjrr/bigtui/linux-packages/apt stable main" \
+  | sudo tee /etc/apt/sources.list.d/bigtui.list >/dev/null
+sudo apt update
+sudo apt install bigtui
+```
+
+#### Fedora and compatible systems (DNF)
+
+Verify the fingerprint when DNF asks to import the key.
 
 ```sh
 sudo tee /etc/yum.repos.d/bigtui.repo >/dev/null <<'EOF'
 [bigtui]
 name=bigtui
-baseurl=https://ricardoribeiro.dev/bigtui/rpm
+baseurl=https://raw.githubusercontent.com/0xjrr/bigtui/linux-packages/rpm
 enabled=1
-gpgcheck=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://raw.githubusercontent.com/0xjrr/bigtui/linux-packages/rpm/bigtui.asc
 EOF
 sudo dnf install bigtui
 ```
 
-### APT repository
-
-```sh
-curl -fsSL https://ricardoribeiro.dev/bigtui/apt/bigtui-archive-keyring.asc \
-	| sudo tee /etc/apt/keyrings/bigtui.asc >/dev/null
-echo "deb [signed-by=/etc/apt/keyrings/bigtui.asc] https://ricardoribeiro.dev/bigtui/apt stable main" \
-	| sudo tee /etc/apt/sources.list.d/bigtui.list >/dev/null
-sudo apt update
-sudo apt install bigtui
-```
+For a standalone installation, download a `.deb` or `.rpm` from the [release page](https://github.com/0xjrr/bigtui/releases/latest). GitHub release checksums refer to the original files. The DNF repository signs its RPMs during publication.
 
 ### Release archives
 
 Linux and macOS `.tar.gz` archives are available for AMD64 and ARM64. Extract the archive and place the binary on your `PATH`:
 
 ```sh
-tar -xzf bigtui_1.0.0_linux_amd64.tar.gz
+tar -xzf bigtui_1.4.0_linux_amd64.tar.gz
 sudo install -m 0755 bigtui /usr/local/bin/bigtui
 ```
 
@@ -90,7 +88,7 @@ Use the `darwin_amd64` archive for Intel Macs and `darwin_arm64` for Apple Silic
 Users with Go installed can install the command directly from the tagged module:
 
 ```sh
-go install github.com/0xjrr/bigtui/cmd/bigtui@v1.0.0
+go install github.com/0xjrr/bigtui/cmd/bigtui@latest
 ```
 
 Every release includes checksums in `checksums.txt`. Verify downloaded files with `sha256sum` before installing them.
@@ -224,16 +222,11 @@ Build errors stay in `dist/preview/build.log` while the previous app keeps runni
 
 ## Release
 
-Releases are built by GoReleaser through GitHub Actions. To publish a new version:
+Push an annotated semantic version tag from a tested release commit. The [release workflow](.github/workflows/release.yml) runs tests and vet before [GoReleaser](.goreleaser.yaml) publishes the archives, packages, checksums, Homebrew cask and Scoop manifest.
 
-```sh
-go test ./...
-go vet ./...
-git tag -a v1.0.1 -m "Release v1.0.1"
-git push origin v1.0.1
-```
+After a stable release, [Linux publishing](.github/workflows/linux-repositories.yml) signs the repositories with `APT_GPG_PRIVATE_KEY` and pushes the public files to `linux-packages`. To rebuild the latest stable repositories, run `gh workflow run linux-repositories.yml -f tag=v1.4.0` with the current tag.
 
-Pushing a `v*` tag creates the GitHub Release and publishes standalone Linux/macOS archives, Linux `.deb` and `.rpm` packages, checksums, and the Homebrew Cask. The release configuration is in [.goreleaser.yaml](.goreleaser.yaml) and the workflow is in [.github/workflows/release.yml](.github/workflows/release.yml).
+The [WinGet workflow](.github/workflows/winget.yml) generates and validates manifests. Automatic pull requests require `WINGET_TOKEN` with permission to push to the `0xjrr/winget-pkgs` fork and open pull requests against `microsoft/winget-pkgs`. Without that secret, use a signed-in GitHub CLI on Windows to run `python scripts/winget.py v1.4.0`, `winget validate --manifest dist/winget/manifests/0/0xjrr/bigtui/1.4.0` and `python scripts/winget.py v1.4.0 --submit`, substituting the new version. Check for an existing submission first.
 
 ## License
 

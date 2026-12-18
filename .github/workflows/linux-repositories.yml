@@ -1,66 +1,101 @@
 name: publish Linux repositories
 
 on:
-  release:
-    types:
-      - published
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      APT_GPG_PRIVATE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Latest stable release tag to publish
+        required: true
+        type: string
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: linux-repositories
   cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+      - name: Fetch and verify stable release packages
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$TAG" = "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p '*.deb' -p '*.rpm' -p checksums.txt
+          for arch in amd64 arm64; do
+            for ext in deb rpm; do
+              file="bigtui_${TAG#v}_linux_$arch.$ext"
+              awk -v file="$file" '$2 == file { print }' checksums.txt | sha256sum --check --strict
+            done
+          done
 
       - name: Install repository tools
-        run: sudo apt-get update && sudo apt-get install --yes createrepo-c reprepro
+        run: sudo apt-get update && sudo apt-get install --yes createrepo-c reprepro rpm
 
-      - name: Build APT and RPM repositories
+      - name: Build signed APT and RPM repositories
         env:
-          GH_TOKEN: ${{ github.token }}
           APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          tag='${{ github.event.release.tag_name }}'
-          mkdir -p debs rpms site/apt site/rpm
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir debs
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.rpm' --dir rpms
-
-          gpg --batch --import <(printf '%s\n' "$APT_GPG_PRIVATE_KEY")
-          key_id="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "sec" { print $5; exit }')"
-          test -n "$key_id"
-          mkdir -p site/apt/conf
-          cat > site/apt/conf/distributions <<EOF
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s\n' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          unset APT_GPG_PRIVATE_KEY
+          key="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" && !key {key=$10} END {print key}')"
+          test -n "$key"
+          echo "Signing fingerprint $key"
+          mkdir -p site/apt site/rpm repo/conf
+          cat > repo/conf/distributions <<EOF
           Origin: bigtui
           Label: bigtui
           Codename: stable
           Architectures: amd64 arm64
           Components: main
-          SignWith: $key_id
+          SignWith: $key
           EOF
-          reprepro -b site/apt includedeb stable debs/*.deb
-          gpg --armor --export "$key_id" > site/apt/bigtui-archive-keyring.asc
+          reprepro -b repo includedeb stable bigtui_*_linux_*.deb
+          cp -r repo/dists repo/pool site/apt/
+          gpg --armor --export "$key" > site/apt/bigtui-archive-keyring.asc
+          gpg --verify site/apt/dists/stable/InRelease
+          for arch in amd64 arm64; do
+            grep -Fx "Version: ${TAG#v}" "site/apt/dists/stable/main/binary-$arch/Packages"
+          done
 
-          cp rpms/*.rpm site/rpm/
+          cp site/apt/bigtui-archive-keyring.asc site/rpm/bigtui.asc
+          cp bigtui_*_linux_*.rpm site/rpm/
+          rpmsign --define "_gpg_name $key" --define "__gpg /usr/bin/gpg" --addsign site/rpm/*.rpm
+          rpm --dbpath "$RUNNER_TEMP/rpmdb" --import site/rpm/bigtui.asc
+          rpm --dbpath "$RUNNER_TEMP/rpmdb" --checksig site/rpm/*.rpm
           createrepo_c site/rpm
+          gpg --batch --armor --detach-sign site/rpm/repodata/repomd.xml
 
-      - name: Upload repository site
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-      - name: Deploy repository site
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish only public files to the linux-packages branch
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          cd site
+          git init -b linux-packages
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code origin refs/heads/linux-packages; then
+            git fetch --depth=1 origin linux-packages
+            git update-ref refs/heads/linux-packages FETCH_HEAD
+            git read-tree HEAD
+          fi
+          git add -A
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish bigtui $TAG for APT and DNF"
+          git push origin HEAD:refs/heads/linux-packages

@@ -1,13 +1,22 @@
 name: publish to WinGet
 
 on:
-  release:
-    types:
-      - published
-  workflow_dispatch:
+  workflow_call:
     inputs:
       tag:
-        description: Release tag to publish
+        required: true
+        type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Open a WinGet pull request after validation
+        type: boolean
+        default: false
+      tag:
+        description: Stable release tag to submit
         required: true
         type: string
 
@@ -16,12 +25,40 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    env:
+      TAG: ${{ inputs.tag }}
     steps:
-      - name: Publish release to WinGet
-        uses: vedantmgoyal9/winget-releaser@v2
+      - uses: actions/checkout@v4
         with:
-          identifier: 0xjrr.bigtui
-          installers-regex: '\.zip$'
-          release-tag: ${{ github.event.release.tag_name || inputs.tag }}
-          token: ${{ secrets.WINGET_TOKEN }}
+          persist-credentials: false
+      - name: Generate manifests from verified release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/winget.py "$env:TAG"
+      - name: Validate against Microsoft's manifest schemas
+        run: |
+          python -m pip install PyYAML jsonschema
+          python scripts/winget.py "$env:TAG" --validate
+      - name: Validate portable installer with WinGet
+        run: |
+          $client = [version]((winget --version).TrimStart('v'))
+          $version = $env:TAG.Substring(1)
+          # Older clients warn on newer schema URLs. Check those in the schema step.
+          $options = @()
+          if ($client -lt [version]'1.28') { $options += '--ignore-warnings' }
+          winget validate --manifest "dist/winget/manifests/0/0xjrr/bigtui/$version" @options
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winget-manifests
+          path: dist/winget/manifests
+      - name: Submit to the community catalog
+        if: github.event_name == 'push' || inputs.submit
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if (!$env:GH_TOKEN) {
+            Write-Warning "WINGET_TOKEN is unset. Submit the validated manifests manually."
+            exit 0
+          }
+          python scripts/winget.py "$env:TAG" --submit
