@@ -43,7 +43,7 @@ The lower pane shows the inputs and expected result, runs one step and pauses. *
 | 12 | Ctrl+P, `export json`, Enter, `all.json`, Enter | The guide checks all seven exported rows and the null and empty values. |
 | 13 | Alt+H, `details` | History shows the project, duration and row count. |
 | 14 | Esc, Ctrl+N, Ctrl+S, `customers`, Enter | The customers table is selected in Explorer. |
-| 15 | Ctrl+P, `insert explicit`, Enter | An editable SELECT lists the table columns. |
+| 15 | Alt+E | An editable SELECT lists the table columns. |
 
 ## Local verification and boundaries
 

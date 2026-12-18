@@ -142,6 +142,7 @@ go run ./cmd/bigtui --mock --file report.sql
 | Ctrl+F / F3 | Find literal text and select the next match. In the find prompt, Ctrl+R switches to replacement. |
 | Alt+R | Replace all literal matches. Ctrl+Z undoes the entire change. |
 | Alt+D | Add a cursor on the next visual line. Repeat to add more. Type or delete across cursors. Esc returns to one. |
+| Alt+E | Insert a SELECT listing the selected table’s columns at the cursor. In Explorer, Ctrl+E inserts `SELECT *`. |
 | Alt+V | Toggle a favorite for the selected resource. |
 | Alt+I | Inspect the full result cell, including multiline and nested values. |
 | Alt+L / Alt+H | Search saved queries or run history across tabs. |

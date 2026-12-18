@@ -321,3 +321,29 @@ func TestReplaceFromFindPromptDoesNotExecute(t *testing.T) {
 		t.Fatal(m.status)
 	}
 }
+
+func TestAltEInsertsExplicitColumns(t *testing.T) {
+	m := newMockModel()
+	m.resize(100, 30)
+	m.focus = focusProjects
+	m.applyFocus()
+	m.tabs[0].editor.SetValue("-- report\n")
+	key := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true}
+	m, _ = send(m, key)
+	if m.tabs[0].editor.value != "-- report\n" || m.focus != focusProjects {
+		t.Fatal("Alt+E changed the query without a selected table")
+	}
+	m.selectedDataset, m.selectedChild = 0, 0
+	if !strings.Contains(m.shortcutView(), "Alt+E Insert explicit column list") {
+		t.Fatal(m.shortcutView())
+	}
+	m, cmd := send(m, key)
+	want := "-- report\nSELECT `customer_id`, `name`, `segment`\nFROM `sandbox-analytics.events.customers`"
+	if cmd != nil || m.focus != focusEditor || m.tabs[0].editor.value != want || len(m.tabs[0].history) != 0 {
+		t.Fatalf("unexpected Alt+E result %q, focus %v", m.tabs[0].editor.value, m.focus)
+	}
+	m, _ = press(m, tea.KeyCtrlZ)
+	if m.tabs[0].editor.value != "-- report\n" {
+		t.Fatal("insertion must be one undo step")
+	}
+}

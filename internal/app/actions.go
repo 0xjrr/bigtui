@@ -51,7 +51,7 @@ func actions() []action {
 		{"Favorite resources", "", simple(func(m *model) { m.resources(true) })},
 		{"Recent resources", "", simple(func(m *model) { m.resources(false) })},
 		{"Copy qualified resource name", "", func(m *model) tea.Cmd { return copyText(m.resourceName()) }},
-		{"Insert explicit column list", "", (*model).insertColumns},
+		{"Insert explicit column list", "alt+e", (*model).insertColumns},
 		{"Inspect cell", "alt+i", simple((*model).inspectCell)},
 		{"Freeze columns through selection or unfreeze", "", simple((*model).freeze)},
 		{"Search results on page", "", simple((*model).searchPage)},
@@ -184,6 +184,8 @@ func (m model) centerBox(body string, width int) string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
 }
 
+var shortcutCase = strings.NewReplacer("CTRL+", "Ctrl+", "ALT+", "Alt+")
+
 func actionHints(keys ...string) string {
 	labels := map[string]string{}
 	for _, a := range actions() {
@@ -191,7 +193,7 @@ func actionHints(keys ...string) string {
 	}
 	parts := []string{}
 	for _, key := range keys {
-		parts = append(parts, strings.ReplaceAll(strings.ToUpper(key), "CTRL+", "Ctrl+")+" "+labels[key])
+		parts = append(parts, shortcutCase.Replace(strings.ToUpper(key))+" "+labels[key])
 	}
 	return strings.Join(parts, "  ")
 }

@@ -70,15 +70,15 @@ STEPS = [
      "Explorer selects the customers table in events. The path appears below the panels.",
      "The palette also offers Favorites, Recent resources and a wider project search.",
      ["Escape", "C-n", "C-s", "=customers", "Enter"]),
-    ("Insert explicit columns", "Ctrl+P  →  insert explicit  →  Enter",
+    ("Insert explicit columns", "Alt+E with customers selected",
      "The new tab lists customer_id, name and segment followed by the qualified table path.",
-     "The SQL is ready to edit. Q returns to the watched preview, where you can try the commands.",
-     ["C-p", "=insert explicit", "Enter"]),
+     "Ctrl+E inserts SELECT * instead. Press Q to try Alt+E in the watched preview.",
+     ["M-e"]),
 ]
 NAMES = {"C-p": "Ctrl+P", "C-z": "Ctrl+Z", "C-y": "Ctrl+Y", "C-u": "Ctrl+U",
          "M-s": "Alt+S", "C-f": "Ctrl+F", "M-p": "Alt+P", "C-w": "Ctrl+W",
          "C-n": "Ctrl+N", "C-r": "Ctrl+R", "M-i": "Alt+I", "M-h": "Alt+H",
-         "C-s": "Ctrl+S", "Escape": "Esc"}
+         "M-e": "Alt+E", "C-s": "Ctrl+S", "Escape": "Esc"}
 
 
 def tm(*args):

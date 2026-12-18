@@ -256,7 +256,7 @@ func (m model) contextInfo() (string, string) {
 }
 
 func (m model) shortcutView() string {
-	keys := map[focus][]string{focusEditor: {"f5", "f8", "ctrl+r", "ctrl+f"}, focusProjects: {"ctrl+s", "alt+v"}, focusResults: {"alt+i", "f4"}, focusHistory: {"alt+h"}}
+	keys := map[focus][]string{focusEditor: {"f5", "f8", "ctrl+r", "ctrl+f"}, focusProjects: {"alt+e", "ctrl+s", "alt+v"}, focusResults: {"alt+i", "f4"}, focusHistory: {"alt+h"}}
 	hint := actionHints(append([]string{"ctrl+p"}, keys[m.focus]...)...)
 	return theme.Bright(ansi.Truncate(hint+"   F1 Help   Tab Focus   Ctrl+N New tab", m.width, "…"))
 }
