@@ -11,6 +11,10 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      submit:
+        description: Open a WinGet pull request after validation
+        type: boolean
+        default: false
       tag:
         description: Stable release tag to submit
         required: true
@@ -34,6 +38,7 @@ jobs:
         run: python scripts/winget.py "$env:TAG"
       - name: Validate manifests
         run: |
+          winget --version
           $version = $env:TAG.Substring(1)
           winget validate --manifest "dist/winget/manifests/0/0xjrr/bigtui/$version"
       - uses: actions/upload-artifact@v4
@@ -41,11 +46,12 @@ jobs:
           name: winget-manifests
           path: dist/winget/manifests
       - name: Submit to the community catalog
+        if: github.event_name == 'push' || inputs.submit
         env:
           GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
           if (!$env:GH_TOKEN) {
-            Write-Error "Set WINGET_TOKEN for automated submissions or submit the validated manifests manually."
-            exit 1
+            Write-Warning "WINGET_TOKEN is unset. Submit the validated manifests manually."
+            exit 0
           }
           python scripts/winget.py "$env:TAG" --submit

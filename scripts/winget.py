@@ -79,7 +79,7 @@ PackageIdentifier: {PACKAGE}
 PackageVersion: {version}
 {fields}ManifestType: {kind}
 ManifestVersion: {SCHEMA}
-""", encoding="utf-8")
+""", encoding="utf-8", newline="\n")
     print(folder)
 
 
@@ -93,7 +93,7 @@ def submit(tag, dest):
     api = f"repos/{fork}/git"
     branch = f"bigtui-{version}"
     head = gh("api", f"repos/{UPSTREAM}/commits/master")
-    title = f"New package: {PACKAGE} version {version}" if tag == "v1.4.0" else f"Update: {PACKAGE} to {version}"
+    title = f"Update: {PACKAGE} to {version}"
     tree = gh("api", f"{api}/trees", payload={
         "base_tree": head["commit"]["tree"]["sha"],
         "tree": [{"path": str(folder / f.name), "mode": "100644", "type": "blob",
