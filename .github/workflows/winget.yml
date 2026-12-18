@@ -1,13 +1,18 @@
 name: publish to WinGet
 
 on:
-  release:
-    types:
-      - published
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to publish
+        description: Stable release tag to submit
         required: true
         type: string
 
@@ -16,12 +21,31 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    env:
+      TAG: ${{ inputs.tag }}
     steps:
-      - name: Publish release to WinGet
-        uses: vedantmgoyal9/winget-releaser@v2
+      - uses: actions/checkout@v4
         with:
-          identifier: 0xjrr.bigtui
-          installers-regex: '\.zip$'
-          release-tag: ${{ github.event.release.tag_name || inputs.tag }}
-          token: ${{ secrets.WINGET_TOKEN }}
+          persist-credentials: false
+      - name: Generate manifests from verified release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/winget.py "$env:TAG"
+      - name: Validate manifests
+        run: |
+          $version = $env:TAG.Substring(1)
+          winget validate --manifest "dist/winget/manifests/0/0xjrr/bigtui/$version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winget-manifests
+          path: dist/winget/manifests
+      - name: Submit to the community catalog
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if (!$env:GH_TOKEN) {
+            Write-Error "Set WINGET_TOKEN for automated submissions or submit the validated manifests manually."
+            exit 1
+          }
+          python scripts/winget.py "$env:TAG" --submit
