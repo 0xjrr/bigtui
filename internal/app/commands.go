@@ -101,11 +101,12 @@ func (m *model) analyzeQuery() tea.Cmd {
 	projectID := m.billingProjectID()
 	tabID, revision := tab.id, tab.revision
 	limit := m.maxBytes
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	delay := time.Duration(m.settings.ValidationMS) * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), delay+30*time.Second)
 	tab.cancelAnalysis = cancel
 	return func() tea.Msg {
 		defer cancel()
-		timer := time.NewTimer(400 * time.Millisecond)
+		timer := time.NewTimer(delay)
 		defer timer.Stop()
 		select {
 		case <-ctx.Done():

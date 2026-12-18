@@ -290,13 +290,28 @@ func (m *model) configure(opts Options) {
 	m.pageSize = clamp(opts.PageSize, 1, 10000)
 	m.maxBytes = opts.MaxBytesBilled
 	m.initialProject = opts.Project
-	if opts.SQLFile != "" {
-		m.openSQL(opts.SQLFile, opts.SQL, false)
+	if opts.Editor.Indent > 0 {
+		m.settings = opts.Editor
 	}
-	m.chooseProject()
+	m.vim, m.bindings = opts.Vim, opts.Keys
+	m.leftMode, m.rightMode = modes[opts.Panels.Explorer], modes[opts.Panels.History]
+	m.leftWidth, m.rightWidth = opts.Panels.ExplorerWidth, opts.Panels.HistoryWidth
+	if !m.catalogPending() {
+		m.status = "Ready. " + m.label("ctrl+r") + " runs the query."
+	}
+	m.resizeTab(0)
 	if dir, err := os.UserConfigDir(); err == nil {
 		m.dataDir = filepath.Join(dir, "bigtui")
 	}
+	if opts.Restore {
+		if err := m.restoreSession(); err != nil {
+			m.sessionError = "Recovery disabled · " + err.Error()
+		}
+	}
+	if opts.SQLFile != "" {
+		m.openSQL(opts.SQLFile, opts.SQL, m.recovery != nil && m.recovery.info != nil)
+	}
+	m.chooseProject()
 	if opts.History && m.dataDir != "" {
 		path := filepath.Join(m.dataDir, "history.json")
 		err := readJSON(path, &m.past)

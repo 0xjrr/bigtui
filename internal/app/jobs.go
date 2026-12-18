@@ -49,7 +49,7 @@ func (m *model) execute(mode string) tea.Cmd {
 		return nil
 	}
 	if tab.running() {
-		m.status = "Already running · F6 cancels a query"
+		m.status = "Already running · " + m.label("f6") + " cancels a query"
 		return nil
 	}
 	m.closeCompletion()
@@ -214,7 +214,7 @@ func (m *model) applyPage(msg pageResult) {
 	}
 }
 
-func (t queryTab) jobSummary() string {
+func (t queryTab) jobSummary(cancelKey string) string {
 	if len(t.history) == 0 {
 		return ""
 	}
@@ -224,7 +224,7 @@ func (t queryTab) jobSummary() string {
 		if t.cancelling {
 			action = "Cancelling"
 		}
-		return fmt.Sprintf("%s %s · %s · F6 Cancel", action, r.jobID, time.Since(r.started).Round(time.Second))
+		return fmt.Sprintf("%s %s · %s · %s Cancel", action, r.jobID, time.Since(r.started).Round(time.Second), cancelKey)
 	}
 	if r.jobID == "" {
 		return ""

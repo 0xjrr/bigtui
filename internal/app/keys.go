@@ -29,17 +29,26 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			m.cancelTask()
 			return nil, true
 		}
+		if !m.checkpointSession() {
+			return nil, true
+		}
 		return tea.Quit, true
 	case key == "f1", key == "?" && m.focus != focusEditor:
 		m.showHelp = !m.showHelp
 		m.helpScroll = 0
 		return nil, true
 	}
+	if m.vim && m.focus == focusEditor && !m.maximized && m.vimKey(msg) {
+		return nil, true
+	}
 	if command, stop := m.handleCompletionKey(key); stop {
 		return command, true
 	}
-	if command, stop := m.actionKey(key); stop {
-		return command, true
+	// Plain text can arrive as a single event containing e.g. "f5".
+	if msg.Type != tea.KeyRunes || msg.Alt {
+		if command, stop := m.actionKey(key); stop {
+			return command, true
+		}
 	}
 	if command, stop := m.handleWorkspaceKey(key); stop {
 		return command, true
@@ -174,7 +183,7 @@ func (m *model) handleFocusKey(key string) (tea.Cmd, bool) {
 	case "shift+tab":
 		m.moveFocus(-1)
 		return nil, true
-	case "ctrl+r", "ctrl+enter", "ctrl+j":
+	case "ctrl+enter", "ctrl+j":
 		return m.runFocusedQuery()
 	case "enter":
 		return m.confirmSelection()
@@ -203,9 +212,8 @@ func (m *model) moveFocus(direction int) {
 			break
 		}
 	}
-	if m.width < 100 && (m.focus == focusEditor || m.focus == focusResults) && !m.maximized {
-		m.leftMode = 0
-		m.rightMode = 0
+	if m.compactPanel != nil && (m.focus == focusEditor || m.focus == focusResults) && !m.maximized {
+		m.compactPanel = nil
 		m.reflow()
 		return
 	}

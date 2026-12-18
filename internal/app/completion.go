@@ -228,7 +228,7 @@ func (m model) completionView() string {
 		}
 		lines = append(lines, theme.Dim("  "+line))
 	}
-	return lipgloss.NewStyle().Width(width).Border(lipgloss.RoundedBorder()).BorderForeground(theme.Accent).Background(theme.Panel).
+	return lipgloss.NewStyle().Width(width).Border(lipgloss.RoundedBorder()).BorderForeground(theme.Current.Accent).Background(theme.Current.Panel).
 		Render(lipgloss.JoinVertical(lipgloss.Left, lines...))
 }
 

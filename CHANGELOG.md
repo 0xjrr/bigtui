@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4 (unreleased)
+
+- Resize Explorer and History by dragging their faint vertical dividers or using `Alt+-` and `Alt+=`. Query Editor and Results stay aligned across all tabs.
+- Added a [TOML configuration](docs/v1.4/settings.md) with three themes, panel settings, editor and formatting preferences, validation timing, query limits and CLI overrides.
+- Added remappable palette commands with conflict checks and updated keyboard hints, plus optional Vim navigation.
+- Added opt-in private draft recovery for open tabs, pins, cursor positions and panel layout. Restored SQL waits for an edit before automatic validation.
+- Added a [12-step offline walkthrough](docs/v1.4/plan.md#guided-preview).
+
 ## v1.3 (unreleased)
 
 - Added a searchable Ctrl+P palette, undo and redo, SQL formatting, find and replace, line comments, multiple cursors and SQL file controls.

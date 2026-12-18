@@ -80,15 +80,14 @@ type projectRow struct {
 	selected                bool
 }
 
-type Options struct {
-	SQLFile, SQL, Project string
-	History               bool
-	PageSize              int
-	MaxBytesBilled        int64
-}
-
 type model struct {
-	schemas map[string][]string
+	recovery     *recovery
+	sessionError string
+	drag         *sideDrag
+	settings     EditorSettings
+	bindings     map[string]string
+	vim, normal  bool
+	schemas      map[string][]string
 	workspaceData
 	picker       picker
 	storageError string
@@ -191,6 +190,7 @@ func initialModelWithProjectsAndLoader(client bigquery.Client, projects []projec
 	return model{
 		client:          client,
 		pageSize:        100,
+		settings:        DefaultOptions().Editor,
 		previewRow:      -1,
 		loader:          loader,
 		projects:        projects,

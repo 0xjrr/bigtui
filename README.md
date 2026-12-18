@@ -6,7 +6,7 @@ A keyboard-first terminal workspace for querying BigQuery across projects, built
 
 [Compact terminal](docs/v1.1/compact.svg) · [Offline recording](docs/v1.1/demo.cast) (play with `asciinema play docs/v1.1/demo.cast`)
 
-**Ctrl+P** opens the command palette. F1 opens help. F2 names a tab. F4 expands results. Toggle Explorer and History with F9 and F10, and use Alt+- or Alt+= to resize a focused side panel. Tab cycles through visible panels. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
+**Ctrl+P** opens the command palette. F1 opens help. F2 names a tab. F4 expands results. Toggle Explorer and History with F9 and F10. Drag either faint vertical divider to resize its side panel, or focus the panel and use `Alt+-` or `Alt+=`. Query Editor and Results share the remaining width. Tab cycles through visible panels. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
 
 ## Install
 
@@ -121,6 +121,20 @@ go run ./cmd/bigtui --mock
 
 Offline mode skips authentication and never contacts BigQuery. Try `SELECT 1` for a cache hit, `pages` for 1,025 sample rows, `slow` to try cancellation, `error` to see an error location and `large` to simulate a 5 TB estimate. Other queries show sample customer rows.
 
+### Customization and recovery in v1.4
+
+Run `python3 docs/v1.4/guide.py` for a [self-paced offline demo](docs/v1.4/plan.md#guided-preview). The lower pane shows each command and what to look for. Press **N** to advance, **R** to replay, **B** to go back or **Q** to return to the watched preview.
+
+Start with the [example config.toml](docs/v1.4/config.toml). Linux uses `~/.config/bigtui/config.toml` unless `XDG_CONFIG_HOME` is set. The [settings guide](docs/v1.4/settings.md) covers other platforms, shortcut assignments, storage and clearing saved data. You can try options for a single launch.
+
+```sh
+bigtui --mock --theme light
+bigtui --mock --theme terminal --vim
+bigtui --mock --no-config
+```
+
+**Draft recovery is off by default.** Enable `restore_session = true` or use `--restore-session` to keep a private plaintext snapshot of open SQL, tabs, pins, cursors and layout. Recovery opens drafts without running or estimating them. `--restore-session=false` skips that snapshot for one launch. Run history is a separate opt-in setting.
+
 ### Productivity in v1.3
 
 Run `python3 docs/v1.3/guide.py` from this checkout for the [15-step offline walkthrough](docs/v1.3/plan.md#guided-preview). The lower pane explains each action. Press **N** to advance, **R** to replay, **B** to go back or **Q** to return to the watched preview. The guide uses temporary files, mock data and an isolated configuration directory.
@@ -154,7 +168,7 @@ go run ./cmd/bigtui --mock --file report.sql
 
 **Export.** CSV, TSV and JSON exports stream the complete original result, including rows outside the filtered page. Choose a path and confirm any file replacement. A cancelled or failed export leaves the destination unchanged. Delimited files use `\N` for NULL. JSON uses native null, retains nested JSON and represents scalar values as text to preserve precision. For text that may contain a literal `\N`, use JSON for an unambiguous round trip.
 
-**Local data.** Save a query with **Save query in library** and a name such as `reports/monthly`. Saved SQL and favorites live in the `bigtui` directory under the OS user configuration directory. Recent resources, edits, pins and closed tabs stay in memory. Run history is in memory by default. `--history` opts into a private `history.json` file with the last 1,000 runs, including their SQL and billing project. With history enabled, choose **Clear run history** and type `CLEAR` to remove the file and clear open-tab history. History contains plaintext SQL, so avoid enabling it for sensitive queries.
+**Local data.** Save a query with **Save query in library** and a name such as `reports/monthly`. Saved SQL and favorites live in the `bigtui` directory under the OS user configuration directory. Recent resources and closed tabs stay in memory. Edits and pins stay in memory unless you enable draft recovery. Run history is in memory by default. `--history` opts into a private `history.json` file with the last 1,000 runs, including their SQL and billing project. With history enabled, choose **Clear run history** and type `CLEAR` to remove the file and clear open-tab history. History contains plaintext SQL, so avoid enabling it for sensitive queries.
 
 ### Query controls in v1.2
 

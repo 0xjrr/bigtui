@@ -21,7 +21,7 @@ func (m *model) openSearch() {
 
 func (m *model) handleSearchKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	switch msg.String() {
-	case "esc", "ctrl+s":
+	case "esc", m.binding("ctrl+s"):
 		m.searchOpen = false
 		m.searchInput.Blur()
 		return nil, true
@@ -109,8 +109,7 @@ func (m *model) selectSearchResult() {
 	m.searchOpen = false
 	m.searchInput.Blur()
 	m.maximized = false
-	m.leftMode = 1
-	m.focus = focusProjects
+	m.openPanel(focusProjects)
 	m.reflow()
 	m.recent()
 	m.status = "Selected " + result.name

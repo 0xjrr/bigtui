@@ -15,6 +15,10 @@ import (
 )
 
 func (m model) View() string {
+	return theme.Canvas(m.screen(), m.width, m.height)
+}
+
+func (m model) screen() string {
 	switch {
 	case m.width == 0:
 		return "Starting bigtui..."
@@ -59,7 +63,7 @@ func (m model) workspaceView() (string, workspaceBounds) {
 		explorer := lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusProjects), m.projectView())
 		bounds.panels[focusProjects] = boxBounds(0, top, explorer)
 		x = lipgloss.Width(explorer) + 1
-		parts = append(parts, explorer, " ")
+		parts = append(parts, explorer, m.divider(focusProjects, l.sideHeight))
 	}
 	row, col := 0, 0
 	results := m.resultView()
@@ -77,31 +81,49 @@ func (m model) workspaceView() (string, workspaceBounds) {
 	if l.history {
 		history := lipgloss.JoinVertical(lipgloss.Left, m.panelTitle(focusHistory), m.historyView())
 		bounds.panels[focusHistory] = boxBounds(x+lipgloss.Width(main)+1, top, history)
-		parts = append(parts, " ", history)
+		parts = append(parts, m.divider(focusHistory, l.sideHeight), history)
 	}
 	detail, desc := m.contextInfo()
 	if desc != "" {
 		detail += " · " + desc
 	}
 	tab := m.activeQueryTab()
-	if summary := tab.jobSummary(); summary != "" && (!m.completionOpen || tab.running()) && m.focus != focusProjects {
+	if summary := tab.jobSummary(m.label("f6")); summary != "" && (!m.completionOpen || tab.running()) && m.focus != focusProjects {
 		detail = summary
+	}
+	if theme.Monochrome() {
+		switch m.focus {
+		case focusEditor:
+			e := tab.editor
+			a, b := e.selection()
+			detail = fmt.Sprintf("Cursor %d · %d selected   %s", e.pos+1, b-a, detail)
+		case focusResults:
+			if tab.resultColumn < len(tab.result.Columns) {
+				detail = "Column " + tab.result.Columns[tab.resultColumn] + "   " + detail
+			}
+		}
 	}
 	status := m.status
 	if m.storageError != "" {
 		status = m.storageError + " · " + status
 	}
+	if m.sessionError != "" {
+		status = m.sessionError + " · " + status
+	}
 	if m.task.cancel != nil {
-		status = m.task.label + " · Ctrl+P cancel · " + status
+		status = m.task.label + " · " + m.label("ctrl+p") + " cancel · " + status
 	}
 	if v := tab.validation; v != "" && !strings.Contains(status, strings.TrimPrefix(v, "Invalid · ")) {
 		status += "   " + v
 	}
-	color := theme.Accent
-	if strings.Contains(status, "failed") || strings.Contains(status, "Invalid") {
-		color = theme.Error
+	if m.vim && m.focus == focusEditor {
+		status = marker(m.normal, "INSERT", "NORMAL") + " · " + status
+	}
+	color := theme.Current.Accent
+	if m.sessionError != "" || strings.Contains(status, "failed") || strings.Contains(status, "Invalid") {
+		color = theme.Current.Error
 	} else if strings.Contains(status, "Valid") || strings.HasPrefix(status, "Returned") {
-		color = theme.Literal
+		color = theme.Current.Literal
 	}
 	view := lipgloss.JoinVertical(lipgloss.Left, header, lipgloss.JoinHorizontal(lipgloss.Top, parts...), theme.Dim(ansi.Truncate(detail, m.width, "…")), lipgloss.NewStyle().Foreground(color).Render(ansi.Truncate("● "+strings.Join(strings.Fields(status), " "), m.width, "…")), m.shortcutView())
 	if l.editor && m.completionOpen && len(m.completionItems) > 0 {
@@ -145,6 +167,9 @@ func (m model) tabView() string {
 				title = name
 			}
 		}
+		if theme.Monochrome() && index == m.activeTab && len(m.tabs) > 1 {
+			title = "▸ " + title
+		}
 		if tab.pinned {
 			title = "★ " + title
 		}
@@ -160,9 +185,9 @@ func (m model) tabView() string {
 }
 
 func (m model) tabLabel(index int, label string, count int, compressed bool) string {
-	style := lipgloss.NewStyle().Foreground(theme.Muted).Padding(0, 1)
+	style := lipgloss.NewStyle().Foreground(theme.Current.Muted).Padding(0, 1)
 	if index == m.activeTab {
-		style = style.Foreground(theme.Ink).Bold(true).Background(theme.Panel).Underline(true)
+		style = style.Foreground(theme.Current.Ink).Bold(true).Background(theme.Current.Panel).Underline(true)
 	}
 	if !compressed {
 		return style.Render(label)
@@ -220,7 +245,7 @@ func historyLine(tab queryTab, index, width int) string {
 func (m model) contextInfoView() string {
 	name, detail := m.contextInfo()
 	width := max(8, m.width-2)
-	style := lipgloss.NewStyle().Foreground(theme.Ink).Width(width).Height(2)
+	style := lipgloss.NewStyle().Foreground(theme.Current.Ink).Width(width).Height(2)
 	if name == "" {
 		return style.Render("")
 	}
@@ -255,10 +280,30 @@ func (m model) contextInfo() (string, string) {
 	return name, ""
 }
 
+func (m model) divider(panel focus, height int) string {
+	style := lipgloss.NewStyle().Foreground(theme.Current.Border).Faint(true)
+	if m.drag != nil && m.drag.panel == panel {
+		style = style.Foreground(theme.Current.Accent).Faint(false)
+	}
+	line := style.Render("│")
+	// Leave the rounded top and bottom corners clear.
+	return "\n" + strings.Repeat("\n"+line, height)
+}
+
 func (m model) shortcutView() string {
+	if m.drag != nil {
+		width := m.projectPanelWidth()
+		if m.drag.panel == focusHistory {
+			width = m.historyPanelWidth()
+		}
+		return theme.Emphasis(fmt.Sprintf("%s   %d columns   ·   Drag to resize", focusLabel(m.drag.panel), width))
+	}
 	keys := map[focus][]string{focusEditor: {"f5", "f8", "ctrl+r", "ctrl+f"}, focusProjects: {"alt+e", "ctrl+s", "alt+v"}, focusResults: {"alt+i", "f4"}, focusHistory: {"alt+h"}}
-	hint := actionHints(append([]string{"ctrl+p"}, keys[m.focus]...)...)
-	return theme.Bright(ansi.Truncate(hint+"   F1 Help   Tab Focus   Ctrl+N New tab", m.width, "…"))
+	hint := m.actionHints(append([]string{"ctrl+p"}, keys[m.focus]...)...)
+	if m.focus == focusProjects || m.focus == focusHistory {
+		hint = "Drag or Alt+-/= resize   " + hint
+	}
+	return theme.Bright(ansi.Truncate(hint+"   F1 Help   Tab Focus   "+m.label("ctrl+n")+" New tab", m.width, "…"))
 }
 
 func focusLabel(current focus) string {

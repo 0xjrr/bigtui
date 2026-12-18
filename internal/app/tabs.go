@@ -34,7 +34,7 @@ func (m *model) closeTab() {
 		return
 	}
 	if _, ok := m.client.(bigquery.Runner); ok && m.activeQueryTab().running() {
-		m.status = "Running job · use F6 before closing this tab"
+		m.status = "Running job · use " + m.label("f6") + " before closing this tab"
 		return
 	}
 	t := m.activeQueryTab()
@@ -67,6 +67,7 @@ func (m *model) resizeTab(index int) {
 	}
 	l := m.layout()
 	tab := &m.tabs[index]
+	tab.editor.hideNumbers, tab.editor.plain = !m.settings.LineNumbers, !m.settings.Highlight
 	tab.editor.width = l.width
 	tab.editor.height = l.editorHeight
 	tab.resultWidth, tab.resultHeight = l.width, l.resultHeight

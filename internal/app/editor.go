@@ -10,7 +10,6 @@ import (
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 	"github.com/rivo/uniseg"
 )
 
@@ -247,7 +246,10 @@ func (e editor) render() (string, int, int) {
 	lines, row, col := e.lines()
 	height := max(1, e.height)
 	start := e.firstLine(row, len(lines))
-	tokens := sqlparse.Tokens(e.value)
+	var tokens []sqlparse.Token
+	if !e.plain {
+		tokens = sqlparse.Tokens(e.value)
+	}
 	selStart, selEnd := e.selection()
 	r := []rune(e.value)
 	extra := map[int]bool{}
@@ -269,9 +271,9 @@ func (e editor) render() (string, int, int) {
 		} else {
 			b.WriteString(theme.Dim(prefix))
 		}
-		base := lipgloss.NewStyle().Foreground(theme.Ink)
+		base := lipgloss.NewStyle().Foreground(theme.Current.Ink)
 		if active {
-			base = base.Background(theme.Panel)
+			base = base.Background(theme.Current.Panel)
 		}
 		var part strings.Builder
 		last := ""
@@ -282,15 +284,15 @@ func (e editor) render() (string, int, int) {
 			style := base
 			switch last {
 			case "keyword":
-				style = style.Foreground(theme.Keyword).Bold(true)
+				style = style.Foreground(theme.Current.Keyword).Bold(true)
 			case "literal", "identifier":
-				style = style.Foreground(theme.Literal)
+				style = style.Foreground(theme.Current.Literal)
 			case "comment":
-				style = style.Foreground(theme.Muted).Italic(true)
+				style = style.Foreground(theme.Current.Muted).Italic(true)
 			case "selected":
 				style = style.Reverse(true).Underline(true)
 			case "cursor":
-				style = style.Foreground(theme.Panel).Background(theme.Accent).Reverse(false)
+				style = theme.Cursor()
 			}
 			b.WriteString(style.Render(part.String()))
 			part.Reset()
@@ -300,7 +302,7 @@ func (e editor) render() (string, int, int) {
 				token++
 			}
 			kind := ""
-			if !e.plain && token < len(tokens) && tokens[token].Start <= i {
+			if token < len(tokens) && tokens[token].Start <= i {
 				kind = tokens[token].Kind
 			}
 			if i >= selStart && i < selEnd {
@@ -316,10 +318,10 @@ func (e editor) render() (string, int, int) {
 		}
 		flush()
 		if active && e.pos == l.end || extra[l.end] && e.focused {
-			if lipgloss.ColorProfile() == termenv.Ascii {
+			if theme.Monochrome() {
 				b.WriteString("▏")
 			} else {
-				b.WriteString(lipgloss.NewStyle().Background(theme.Accent).Render(" "))
+				b.WriteString(theme.Cursor().Render(" "))
 			}
 		}
 		if e.value == "" {
