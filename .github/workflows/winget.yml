@@ -36,15 +36,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/winget.py "$env:TAG"
-      - name: Update the runner's WinGet client for the 1.28 schema
+      - name: Validate against Microsoft's manifest schemas
         run: |
-          Install-Module Microsoft.WinGet.Client -Repository PSGallery -Force -Scope CurrentUser
-          Repair-WinGetPackageManager -AllUsers -Latest
-      - name: Validate manifests
+          python -m pip install PyYAML jsonschema
+          python scripts/winget.py "$env:TAG" --validate
+      - name: Validate portable installer with WinGet
         run: |
-          winget --version
+          $client = [version]((winget --version).TrimStart('v'))
           $version = $env:TAG.Substring(1)
-          winget validate --manifest "dist/winget/manifests/0/0xjrr/bigtui/$version"
+          # Older clients warn on newer schema URLs. Check those in the schema step.
+          $options = @()
+          if ($client -lt [version]'1.28') { $options += '--ignore-warnings' }
+          winget validate --manifest "dist/winget/manifests/0/0xjrr/bigtui/$version" @options
       - uses: actions/upload-artifact@v4
         with:
           name: winget-manifests

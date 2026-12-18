@@ -83,6 +83,24 @@ ManifestVersion: {SCHEMA}
     print(folder)
 
 
+def validate(tag, dest):
+    from urllib.request import urlopen
+    import jsonschema
+    import yaml
+
+    folder = dest / "manifests" / "0" / "0xjrr" / "bigtui" / tag[1:]
+    root = "https://raw.githubusercontent.com/microsoft/winget-cli/master/schemas/JSON/manifests"
+    for kind, suffix in (("version", ""), ("installer", ".installer"), ("defaultLocale", ".locale.en-US")):
+        path = folder / f"{PACKAGE}{suffix}.yaml"
+        text = path.read_text(encoding="utf-8")
+        with urlopen(f"{root}/v{SCHEMA}/manifest.{kind}.{SCHEMA}.json", timeout=30) as response:
+            schema = json.load(response)
+        if text.splitlines()[0].lower() != f"# yaml-language-server: $schema={schema['$id']}".lower():
+            raise ValueError(f"Incorrect schema URL in {path}")
+        jsonschema.validate(yaml.safe_load(text), schema)
+        print(f"Validated {path}")
+
+
 def submit(tag, dest):
     version = tag[1:]
     folder = Path("manifests/0/0xjrr/bigtui") / version
@@ -116,8 +134,11 @@ def submit(tag, dest):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag")
-    parser.add_argument("--submit", action="store_true")
+    parser.set_defaults(action=generate)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--submit", dest="action", action="store_const", const=submit)
+    action.add_argument("--validate", dest="action", action="store_const", const=validate)
     args = parser.parse_args()
     if not re.fullmatch(r"v\d+\.\d+\.\d+", args.tag):
         parser.error("Expected a stable tag such as v1.4.0")
-    (submit if args.submit else generate)(args.tag, Path("dist/winget"))
+    args.action(args.tag, Path("dist/winget"))
