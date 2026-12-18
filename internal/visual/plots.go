@@ -122,50 +122,65 @@ func Map(data []Datum, selected, width, height int, camera Camera) []string {
 		p.X = mid.X + math.Remainder(p.X-mid.X, 360)
 		return view.project(p)
 	}
-	anchors := make([]pixel, len(data))
-	for i, d := range data {
-		edge, interior := stroke, fill
-		if i == selected {
-			edge, interior = selectedStroke, selectedFill
-		}
-		for _, part := range d.Shape.Parts {
-			var rings [][]pixel
-			for _, path := range part.Paths {
-				if len(path) == 1 {
-					c.marker(project(path[0]), i == selected)
-					continue
+	var summary string
+	if DensePoints(data) {
+		summary = c.density(data, selected, project, view)
+	} else {
+		anchors := make([]pixel, len(data))
+		for i, d := range data {
+			edge, interior := stroke, fill
+			if i == selected {
+				edge, interior = selectedStroke, selectedFill
+			}
+			for _, part := range d.Shape.Parts {
+				var rings [][]pixel
+				for _, path := range part.Paths {
+					if len(path) == 1 {
+						c.marker(project(path[0]), i == selected)
+						continue
+					}
+					rings = c.drawPath(view, path, edge, part.Polygon, rings)
 				}
-				rings = c.drawPath(view, path, edge, part.Polygon, rings)
+				if part.Polygon {
+					c.polygon(rings, interior)
+				}
 			}
-			if part.Polygon {
-				c.polygon(rings, interior)
-			}
+			anchors[i] = project(d.Shape.Parts[0].Paths[0][0])
 		}
-		anchors[i] = project(d.Shape.Parts[0].Paths[0][0])
-	}
-	c.marker(anchors[selected], true)
-	for i := range data {
-		j := (selected + i) % len(data)
-		c.label(anchors[j], data[j].Label, j == selected)
+		c.marker(anchors[selected], true)
+		for i := range data {
+			j := (selected + i) % len(data)
+			c.label(anchors[j], data[j].Label, j == selected)
+		}
 	}
 	c.cities(places)
 	half := min(180.0, float64(c.w-1)/2/view.sx)
 	west, east := mid.X-half, mid.X+half
-	top := coordinate(min(90, mid.Y+float64(c.h-1)/2/scale), false) + "  ↑"
-	bottom := coordinate(max(-90, mid.Y-float64(c.h-1)/2/scale), false)
+	precision := 3
+	if float64(c.h)/scale < .01 {
+		precision = 6
+	}
+	top := coordinate(min(90, mid.Y+float64(c.h-1)/2/scale), false, precision) + "  ↑"
+	bottom := coordinate(max(-90, mid.Y-float64(c.h-1)/2/scale), false, precision)
 	caption := "Basemap off"
 	if !camera.Plain {
 		caption = "Local · " + view.level().name()
 	}
-	left := coordinate(west, true)
+	left := coordinate(west, true, precision)
 	gap := width - lipgloss.Width(left+top+caption)
 	first := ends(left, top, width)
 	if gap >= 2 {
 		first = theme.Dim(left + strings.Repeat(" ", gap/2) + caption + strings.Repeat(" ", gap-gap/2) + top)
 	}
-	rows := []string{first}
-	rows = append(rows, c.render()...)
-	return append(rows, ends(bottom, coordinate(east, true), width))
+	rows := append([]string{first}, c.render()...)
+	right := coordinate(east, true, precision)
+	if gap := width - lipgloss.Width(bottom+summary+right); summary != "" && gap >= 2 {
+		return append(rows, theme.Dim(bottom+strings.Repeat(" ", gap/2)+summary+strings.Repeat(" ", gap-gap/2)+right))
+	}
+	if summary != "" {
+		return append(rows, theme.Dim(ansi.Truncate(summary, width, "…")))
+	}
+	return append(rows, ends(bottom, right, width))
 }
 
 func Number(n float64) string {

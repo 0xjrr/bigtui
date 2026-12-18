@@ -79,7 +79,11 @@ func (v *visualization) sideView(width, height int) string {
 					rows[14] = theme.Dim("First vertex")
 					rows[15] = fmt.Sprintf("Lon  %.5f°", p.X)
 					rows[16] = fmt.Sprintf("Lat  %.5f°", p.Y)
-					if !v.camera.Plain && height >= 24 {
+					if height >= 21 && !v.camera.Solo && visual.DensePoints(v.data) {
+						rows[18] = theme.Title("POINTS PER CELL")
+						rows[19] = visual.DensityLegend()
+						rows[20] = theme.Emphasis("◆ Selected")
+					} else if !v.camera.Plain && height >= 24 {
 						rows[18] = theme.Title("LOCAL MAP")
 						copy(rows[19:], visual.Legend())
 					}

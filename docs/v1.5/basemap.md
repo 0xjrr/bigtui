@@ -19,6 +19,41 @@ Drag or use Shift+arrows to pan. Press **B** to hide or restore the map beneath 
 
 For a guided preview from this checkout, run `python3 docs/v1.5/guide.py --basemap`. The lower pane explains each input and expected change. It waits for **N** to advance, **R** to replay, **B** to go back or **Q** to return to the watched app.
 
+## Dense point pages
+
+A map with at least 50 points and only Point or MultiPoint rows switches to a density display. Each cell represents one point (`·`), two to four (`•`) or five and above (`●`). The selected row's first point is marked with `◆`. Its contribution is included in the counts. The sidebar retains the row label. The bottom line reports the visible point count, largest count in one cell and approximate viewport width. Zoom, pan and resize recompute the counts. These bins depend on terminal dimensions.
+
+### Lisbon stress test
+
+The [Lisbon municipal tree inventory](https://dados.cm-lisboa.pt/dataset/arvoredo) is published under CC0. The test snapshot retained 72,452 tree records with coordinates in Lisbon. The temporary BigQuery table expires after seven days. The local map needs no connection once the page loads.
+
+Run `bigtui --page-size 10000` and use the query below with your own table path. Press Ctrl+R, Alt+A and `+` six times. At 138 columns and 43 rows the 10,000-tree page fit in roughly 9.3 km. At 64× the view covered about 145 m with 317 trees and up to four per cell. The bundled roads are too coarse for street identification at this scale.
+
+```sql
+SELECT species, tree_id, parish, location
+FROM `YOUR_PROJECT.bigtui_map_test.lisbon_trees`
+ORDER BY ST_DISTANCE(location, ST_GEOGPOINT(-9.183, 38.718)), tree_id
+LIMIT 10000
+```
+
+For the full inventory, the following query returns 363 MultiPoint rows on one page. Each row represents a batch. Use the first query to inspect individual species.
+
+```sql
+WITH trees AS (
+  SELECT location, ROW_NUMBER() OVER (
+    ORDER BY ST_DISTANCE(location, ST_GEOGPOINT(-9.183, 38.718)), tree_id
+  ) AS rn
+  FROM `YOUR_PROJECT.bigtui_map_test.lisbon_trees`
+)
+SELECT DIV(rn-1, 200) AS batch, COUNT(*) AS trees,
+  CONCAT('MULTIPOINT(',STRING_AGG(
+    FORMAT('%.8f %.8f', ST_X(location), ST_Y(location)), ',' ORDER BY rn
+  ),')') AS tree_points
+FROM trees
+GROUP BY batch
+ORDER BY batch
+```
+
 ## Coverage and attribution
 
 - Made with [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/). The public domain 1:110m and 1:10m datasets supply land, coastlines, country and regional borders, rivers, populated places and roads.

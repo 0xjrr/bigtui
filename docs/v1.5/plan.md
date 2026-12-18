@@ -14,6 +14,7 @@ Explore the visible result page without running more SQL or sending data to a ma
 
 ## Preview checks
 
+- [x] Verify [dense point maps](basemap.md#lisbon-stress-test) on live BigQuery results from Lisbon at city and street scales.
 - [x] Inspect each geometry family, including a polygon hole, separated islands and a mixed collection.
 - [x] Change chart axes and switch views. Verify nulls, invalid data, negative values, constant ranges, filtering, sorting and pagination.
 - [x] Run a standalone executable in a temporary directory at the five release sizes. Check all six basemap levels, hide the map and return to the grid.

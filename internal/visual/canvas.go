@@ -31,6 +31,8 @@ const (
 	selectedFill
 	selectedStroke
 	point
+	cluster
+	hotspot
 	activePoint
 )
 
@@ -269,7 +271,7 @@ func (c *canvas) render() []string {
 			case b.color == city || b.color >= point || b.mark != "":
 				run.WriteString(b.mark)
 			case b.color == district:
-				run.WriteRune('·')
+				run.WriteRune('┄')
 			case b.color == land && shadeLand:
 				run.WriteRune('░')
 			case b.dots > 0:
@@ -284,7 +286,7 @@ func (c *canvas) render() []string {
 	return rows
 }
 
-func coordinate(v float64, x bool) string {
+func coordinate(v float64, x bool, precision int) string {
 	dirs := "NS"
 	if x {
 		v = math.Remainder(v, 360)
@@ -293,7 +295,7 @@ func coordinate(v float64, x bool) string {
 	if v < 0 {
 		dirs = dirs[1:]
 	}
-	return fmt.Sprintf("%.3f°%c", math.Abs(v), dirs[0])
+	return fmt.Sprintf("%.*f°%c", precision, math.Abs(v), dirs[0])
 }
 
 func ends(a, b string, width int) string {

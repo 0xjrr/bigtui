@@ -206,6 +206,8 @@ func mapStyles() []lipgloss.Style {
 		selectedFill:   lipgloss.NewStyle().Foreground(theme.Current.Accent).Faint(true),
 		selectedStroke: lipgloss.NewStyle().Foreground(theme.Current.Accent).Bold(true),
 		point:          blue.Bold(true),
+		cluster:        lipgloss.NewStyle().Foreground(theme.Current.Literal).Bold(true),
+		hotspot:        lipgloss.NewStyle().Foreground(theme.Current.Accent).Bold(true),
 		activePoint:    lipgloss.NewStyle().Foreground(theme.Current.Accent).Bold(true),
 	}
 }
