@@ -22,7 +22,7 @@ STEPS = [
     ("LineString", "Down", "Canal is a single open path through seven vertices.",
      "The shape type appears below the selected district.", ["Down"], "LineString"),
     ("Point", "Down", "Harbour is one diamond. Its longitude and latitude appear on the left.",
-     "Use the wheel or the arrow keys to browse other rows.", ["Down"], "Harbour"),
+     "Use Up or Down to browse rows. The wheel zooms over the map and browses rows over the sidebar.", ["Down"], "Harbour"),
     ("MultiPoint", "Down", "Westport consists of four point markers.",
      "The markers share one row in the results.", ["Down"], "MultiPoint"),
     ("MultiLineString", "Down", "Junction has two line paths meeting at a junction.",
@@ -44,6 +44,32 @@ STEPS = [
     ("Back to the grid", "Esc", "The atlas result page and original SQL are still in place.",
      "Press Q for the watched workspace. Run atlas and press Alt+A to try your own column choices.", ["Escape"], "7 rows"),
 ]
+
+
+BASEMAP = "--basemap" in sys.argv
+if BASEMAP:
+    STEPS = [
+        ("World", "bigtui --mock --no-config  →  world  →  Ctrl+R  →  Alt+A  →  W",
+         "Seven cities sit on the world map. The diamond marks London.",
+         "The executable includes all map layers. This example runs offline.",
+         ["world", "C-r", "M-a", "w"], "Local · World"),
+        ("Countries", "+ until Countries", "Country borders and more detailed coastlines surround Europe.",
+         "Zoom follows London, the selected row.", ["zoom"], "Local · Countries"),
+        ("Regions", "+ until Regions", "Regional boundaries and rivers appear.",
+         "More city labels become available as space opens up.", ["zoom"], "Local · Regions"),
+        ("Highways", "+ until Highways", "Major routes appear across southern England.",
+         "The legend in the sidebar uses the map colors.", ["zoom"], "Local · Highways"),
+        ("Districts", "+ until Districts", "Finer administrative boundaries surround London.",
+         "These are simplified boundaries. Coverage varies by country.", ["zoom"], "Local · Districts"),
+        ("Roads", "+ until Roads", "More roads join the highways around London.",
+         "The map includes selected roads. Small residential streets may be missing.", ["zoom"], "Local · Roads"),
+        ("Pan", "Shift+Right", "London moves left as the view shifts east.",
+         "You can also drag the map or use the wheel over it to zoom.", ["S-Right"], "Local · Roads"),
+        ("Hide the basemap", "B in the app", "The map lines disappear. The result point stays in place.",
+         "B toggles the local layers in the app. In this guide, use N to continue.", ["b"], "Basemap off"),
+        ("Fit the page", "B  →  0", "The basemap returns and all seven result points fit again.",
+         "Press Q for the watched workspace. Run world with Ctrl+R, then Alt+A to explore.", ["b", "0"], "All shapes"),
+    ]
 
 
 def tm(*args):
@@ -78,6 +104,14 @@ def wait_for(pane, expected):
 
 def run_step(pane, index, fast):
     for key in STEPS[index][4]:
+        if key == "zoom":
+            # The geographic extent of a zoom step depends on the terminal aspect ratio.
+            for _ in range(12):
+                if STEPS[index][5] in tm("capture-pane", "-pt", pane):
+                    break
+                tm("send-keys", "-t", pane, "+")
+                time.sleep(.2 if fast else .65)
+            continue
         tm("send-keys", "-t", pane, key)
         if key == "C-r":
             wait_for(pane, "Returned 7 rows")
@@ -142,10 +176,10 @@ if __name__ == "__main__":
             time.sleep(.5)
         else:
             sys.exit("Check dist/preview/build.log for build errors.")
-        name = "v15-guide"
+        name = "v15-map" if BASEMAP else "v15-guide"
         if name not in tm("list-windows", "-t", "bigtui", "-F", "#{window_name}").splitlines():
             tm("new-window", "-d", "-t", "bigtui", "-n", name, "-c", os.getcwd(),
-               "exec python3 docs/v1.5/guide.py --drive")
+               "exec python3 docs/v1.5/guide.py --drive" + (" --basemap" if BASEMAP else ""))
         tm("select-window", "-t", "bigtui:" + name)
         if sys.stdin.isatty() and not os.environ.get("TMUX"):
             os.execlp("tmux", "tmux", "-L", "bigtui-preview", "attach-session", "-t", "bigtui")

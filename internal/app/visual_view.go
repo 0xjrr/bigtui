@@ -79,6 +79,10 @@ func (v *visualization) sideView(width, height int) string {
 					rows[14] = theme.Dim("First vertex")
 					rows[15] = fmt.Sprintf("Lon  %.5f°", p.X)
 					rows[16] = fmt.Sprintf("Lat  %.5f°", p.Y)
+					if !v.camera.Plain && height >= 24 {
+						rows[18] = theme.Title("LOCAL MAP")
+						copy(rows[19:], visual.Legend())
+					}
 				}
 			} else {
 				rows[10] = theme.Emphasis(ansi.Truncate(v.fieldName(1), width, "…"))
@@ -107,9 +111,17 @@ func (v *visualization) plotView(width, height int) string {
 	switch v.mode {
 	case mapMode:
 		title = v.fieldName(0) + "  ·  " + v.fieldName(1)
-		note = fmt.Sprintf("All shapes  ·  %d×", 1<<v.zoom)
-		if v.solo {
-			note = fmt.Sprintf("Single row  ·  %d×", 1<<v.zoom)
+		level := v.camera.Zoom
+		factor := fmt.Sprintf("%d×", 1<<max(0, level))
+		if level < 0 {
+			factor = fmt.Sprintf("1/%d×", 1<<(-level))
+		}
+		note = "All shapes  ·  " + factor
+		if v.camera.Solo {
+			note = "Single row  ·  " + factor
+		}
+		if v.camera.World {
+			note = "World  ·  " + factor
 		}
 	case lineMode:
 		note = "Page order"
@@ -133,7 +145,7 @@ func (v *visualization) plotView(width, height int) string {
 	}
 	switch v.mode {
 	case mapMode:
-		rows = visual.Map(v.data, v.selected, width, h, v.zoom, v.solo)
+		rows = visual.Map(v.data, v.selected, width, h, v.camera)
 	case barMode:
 		rows = visual.Bars(v.data, v.selected, width, h)
 	default:
@@ -165,13 +177,23 @@ func (m model) visualView() string {
 			tabs += theme.Dim(label)
 		}
 	}
+	if v.mode == mapMode {
+		hint := "B basemap  W world"
+		if m.width >= 100 {
+			hint += "  Drag to pan"
+		}
+		if m.width >= 124 {
+			hint += "  Shift+arrows pan"
+		}
+		tabs += theme.Dim(ansi.Truncate(hint, m.width-50, "…"))
+	}
 	box := func(body string, width int, focus bool) string {
 		return theme.Box(focus).Width(width-2).Height(h).Padding(0, 1).Render(body)
 	}
 	sidebar := box(v.sideView(left-4, h), left, true)
 	chart := box(v.plotView(right-4, h), right, false)
 	count := len(v.data)
-	if v.mode == mapMode && v.solo && count > 0 {
+	if v.mode == mapMode && v.camera.Solo && count > 0 {
 		count = 1
 	}
 	status := fmt.Sprintf(" %d plotted  ·  %d skipped", count, v.skipped)
@@ -186,12 +208,15 @@ func (m model) visualView() string {
 		status += fmt.Sprintf("    %s %d of %d", symbol, v.selected+1, len(v.data))
 	}
 	if v.mode == mapMode {
-		if v.solo {
+		if v.camera.Solo {
 			status += "   F show all"
 		} else {
 			status += "   F isolate"
 		}
 		status += "  +/− zoom  0 fit"
+		if !v.camera.Plain && m.width >= 116 {
+			status += "    Natural Earth · geoBoundaries"
+		}
 	}
 	keys := " 1–4 view  Tab field  ← → change  Enter list  ↑ ↓ row  Esc back"
 	if v.choosing {

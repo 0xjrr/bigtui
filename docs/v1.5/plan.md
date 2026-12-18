@@ -8,6 +8,7 @@ Explore the visible result page without running more SQL or sending data to a ma
 
 - [x] Open a full-screen visualizer with a remappable shortcut. Preserve the active tab, SQL, focus, page and selection when closing it.
 - [x] Map every [BigQuery geography family](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/geography_functions#st_geometrytype) from WKT or GeoJSON. Respect holes and separate parts. Fit, zoom and inspect individual rows.
+- [x] Embed a [world basemap](basemap.md) with zoom-dependent boundaries, rivers, cities and roads. Support drag and keyboard panning, wheel zoom, world view and a layer toggle.
 - [x] Build bar, line and scatter charts by assigning columns. Support both keyboard and mouse controls and report skipped rows.
 - [x] Provide mock results, tests and a self-paced guide with commands and expected results.
 
@@ -15,11 +16,14 @@ Explore the visible result page without running more SQL or sending data to a ma
 
 - [x] Inspect each geometry family, including a polygon hole, separated islands and a mixed collection.
 - [x] Change chart axes and switch views. Verify nulls, invalid data, negative values, constant ranges, filtering, sorting and pagination.
+- [x] Run a standalone executable in a temporary directory at the five release sizes. Check all six basemap levels, hide the map and return to the grid.
 - [x] Check themes, mouse targets, resize and return to the same grid at the five release sizes.
 
 ## Guided preview
 
-Run `python3 docs/v1.5/guide.py` in the checkout with Go, Git, Bash, Python 3 and tmux. Use at least 120 columns and 32 rows for the guide. It starts `bigtui --mock --no-config` in a separate pane. The lower pane explains the input and result, then pauses. Press **N** for next, **R** to replay, **B** for back or **Q** to return to the watched app.
+For the world map, run `python3 docs/v1.5/guide.py --basemap`. The [nine-step tour](basemap.md) zooms from the whole world to roads around London, pans east, hides the basemap and fits all rows again.
+
+For geometry families and charts, run `python3 docs/v1.5/guide.py` in the checkout with Go, Git, Bash, Python 3 and tmux. Use at least 120 columns and 32 rows for the guide. It starts `bigtui --mock --no-config` in a separate pane. The lower pane explains the input and result, then pauses. Press **N** for next, **R** to replay, **B** for back or **Q** to return to the watched app.
 
 | Step | Input | Expected result |
 | --- | --- | --- |
@@ -42,9 +46,9 @@ Run `python3 docs/v1.5/guide.py` in the checkout with Go, Git, Bash, Python 3 an
 ## Using your own data
 
 - Press Alt+A or choose **Visualize results** in the command palette. Configure `visualize_results` in `[keys]` to remap the shortcut. Each view remembers its column choices for the loaded result page in memory.
-- Use 1–4 or click a view name. Tab switches fields. Click a field and a column, or use Enter, Up/Down and Enter. Left and Right cycle columns. Esc cancels an open picker, otherwise it closes the visualizer. Up/Down and the wheel browse plotted rows.
+- Use 1–4 or click a view name. Tab switches fields. Click a field and a column, or use Enter, Up/Down and Enter. Left and Right cycle columns. Esc cancels an open picker, otherwise it closes the visualizer. Up/Down browse plotted rows. The wheel zooms over the map and browses rows elsewhere.
 - The [BigQuery geography types](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/geography_functions#st_geometrytype) can be returned in a GEOGRAPHY column or as WKT or GeoJSON geometry text. For example, use `ST_GEOGPOINT(longitude, latitude) AS location` to combine separate coordinate columns in a query. Use `ST_ASTEXT` or `ST_ASGEOJSON` for text. GeoJSON Feature wrappers and binary WKB are outside this preview.
-- The map is drawn locally with Unicode Braille cells, dotted polygon fills and labels. It fits the visible shapes in an equirectangular view. The diamond marks the first vertex of the selected row. F isolates that row and fits its extent. Zoom with `+` or `-` around its first vertex, then press `0` to reset. No geocoding or external basemap requests are made.
+- The map is drawn locally with Unicode Braille cells, dotted polygon fills and labels. It fits the visible shapes in an equirectangular view. The diamond marks the first vertex of the selected row. F isolates that row and fits its extent. Zoom with `+` or `-` around its first vertex, then press `0` to reset. Press W for the world, B to toggle the basemap and Shift+arrows or drag to pan. No geocoding or external basemap requests are made.
 - The map connects projected vertices with straight segments. Long geodesic edges, polar areas and shapes spanning much of the globe can be distorted. Tiny features and overlapping labels can merge at terminal resolution. This is a visual preview, unsuitable for measuring areas or checking topology.
 - Empty shapes, unparseable coordinates and null or nonfinite measurements are skipped. The footer reports skips and size limits. Geometry input is limited to 4 MiB per cell and an 8 MiB parsing budget per map selection. Simplify large geometries in the source query when necessary.
 - Numeric values use floating-point display precision. The grid retains the source text. Bars share a zero baseline and scroll with selection. Line charts connect adjacent valid rows in page order, leaving gaps at invalid rows. Numeric X columns scale by value. For time series, order the query by time. To aggregate across pages, group results in SQL first.

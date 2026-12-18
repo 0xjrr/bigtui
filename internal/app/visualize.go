@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"slices"
 	"strconv"
@@ -31,14 +32,16 @@ type plotConfig struct {
 
 type visualization struct {
 	plotConfig
+	camera     visual.Camera
+	dragOrigin *image.Point
 	// References the current page only. Filters preserve the original row numbers.
-	result                        bigquery.Result
-	rows                          []uint64
-	numbers, geographies, labels  []int
-	field, cursor, selected, zoom int
-	choosing, solo, numericX      bool
-	data                          []visual.Datum
-	skipped, limited              int
+	result                       bigquery.Result
+	rows                         []uint64
+	numbers, geographies, labels []int
+	field, cursor, selected      int
+	choosing, numericX           bool
+	data                         []visual.Datum
+	skipped, limited             int
 }
 
 func cleanLabel(s string) string {
@@ -171,8 +174,8 @@ func (v *visualization) row() int {
 func (v *visualization) rebuild(preferred int) {
 	a, b := v.fields[v.mode][0], v.fields[v.mode][1]
 	v.data = nil
-	v.selected, v.zoom, v.skipped, v.limited = 0, 0, 0, 0
-	v.solo = false
+	v.selected, v.skipped, v.limited = 0, 0, 0
+	v.resetMap()
 	v.numericX = v.mode == scatterMode || v.mode == lineMode && slices.Contains(v.numbers, a)
 	budget := 8 << 20
 	for i, r := range v.result.Rows {
@@ -262,8 +265,19 @@ func (v *visualization) move(delta int) {
 	}
 }
 
+func (v *visualization) resetMap() {
+	v.camera = visual.Camera{Plain: v.camera.Plain}
+	v.dragOrigin = nil
+}
+
+func (m *model) zoomMap(delta int) {
+	v := m.viz
+	v.camera.ZoomBy(v.data, v.selected, m.width-m.visualSidebar()-5, m.height-8, delta)
+}
+
 func (m *model) visualKey(key string) {
 	v := m.viz
+	v.dragOrigin = nil
 	switch key {
 	case "esc", "q", "ctrl+c", m.binding("alt+a"):
 		if key == "esc" && v.choosing {
@@ -290,28 +304,71 @@ func (m *model) visualKey(key string) {
 		v.move(-1)
 	case "down", "j":
 		v.move(1)
-	case "+", "=":
-		if v.mode == mapMode {
-			v.zoom = min(3, v.zoom+1)
-		}
-	case "-":
-		v.zoom = max(0, v.zoom-1)
-	case "0":
-		v.zoom, v.solo = 0, false
-	case "f", "F":
-		if v.mode != mapMode {
+	default:
+		if v.mode != mapMode || v.choosing {
 			return
 		}
-		v.solo = !v.solo
-		v.zoom = 0
+		switch key {
+		case "+", "=":
+			m.zoomMap(1)
+		case "-":
+			m.zoomMap(-1)
+		case "0":
+			v.resetMap()
+		case "w", "W":
+			v.resetMap()
+			v.camera.World = true
+			v.camera.Plain = false
+		case "b", "B":
+			v.camera.Plain = !v.camera.Plain
+		case "f", "F":
+			solo := !v.camera.Solo
+			v.resetMap()
+			v.camera.Solo = solo
+		case "shift+left":
+			v.camera.PanX -= .2
+		case "shift+right":
+			v.camera.PanX += .2
+		case "shift+up":
+			v.camera.PanY += .2
+		case "shift+down":
+			v.camera.PanY -= .2
+		}
 	}
 }
 
 func (m *model) visualMouse(msg tea.MouseMsg) {
-	if msg.Action != tea.MouseActionPress || m.width < 64 || m.height < 20 {
+	v := m.viz
+	if m.width < 64 || m.height < 20 {
+		v.dragOrigin = nil
 		return
 	}
-	v := m.viz
+	if v.dragOrigin != nil && msg.Action != tea.MouseActionPress {
+		dx, dy := msg.X-v.dragOrigin.X, msg.Y-v.dragOrigin.Y
+		v.camera.PanX -= float64(dx) / float64(m.width-m.visualSidebar()-5)
+		v.camera.PanY += float64(dy) / float64(m.height-10)
+		*v.dragOrigin = image.Pt(msg.X, msg.Y)
+		if msg.Action == tea.MouseActionRelease {
+			v.dragOrigin = nil
+		}
+		return
+	}
+	if msg.Action != tea.MouseActionPress {
+		return
+	}
+	v.dragOrigin = nil
+	if v.mode == mapMode && !v.choosing && msg.X >= m.visualSidebar()+3 && msg.X < m.width-2 && msg.Y >= 6 && msg.Y < m.height-4 {
+		switch msg.Button {
+		case tea.MouseButtonLeft:
+			p := image.Pt(msg.X, msg.Y)
+			v.dragOrigin = &p
+		case tea.MouseButtonWheelUp:
+			m.zoomMap(1)
+		case tea.MouseButtonWheelDown:
+			m.zoomMap(-1)
+		}
+		return
+	}
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
 		v.move(-1)

@@ -2,7 +2,29 @@ bigtui third-party notices
 
 ==========================
 
-This file contains the license and notice texts for third-party Go modules used by bigtui.
+This file contains the license and notice texts for the map data and third-party Go modules used by bigtui.
+
+======================================================================
+Offline basemap
+======================================================================
+
+Made with Natural Earth. Public domain land, coastlines, rivers, political
+boundaries, roads and populated places.
+https://www.naturalearthdata.com/about/terms-of-use/
+
+District lines adapted from geoBoundaries CGAZ ADM2 (April 2024 archive)
+by William & Mary geoLab and contributors.
+https://www.geoboundaries.org/globalDownloads
+Runfola, D., et al. (2020). geoBoundaries: A global database of political
+administrative boundaries. PLOS ONE 15(4), e0231866.
+https://doi.org/10.1371/journal.pone.0231866
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/wmgeolab/geoBoundaries/blob/main/LICENSE
+
+bigtui extracts shared district edges, simplifies the paths, rounds
+coordinates to millidegrees and indexes the results by location.
 
 The module versions listed below are resolved from go.mod and go.sum.
 

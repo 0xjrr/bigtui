@@ -132,7 +132,9 @@ Run a query and press **Alt+A** from the editor or results to open **Visualize r
 | 3 Line | Choose X and Y. Numeric X uses its value. Categories follow page order. |
 | 4 Scatter | Choose two numeric columns or plot one measure against row number. |
 
-Click a field to choose a column, or use Tab to switch fields and Enter to open the list. Left and Right cycle choices immediately. Up, Down and the mouse wheel browse rows. Esc dismisses the picker or returns to your workspace. To remap Alt+A, set `visualize_results` in `[keys]`.
+Click a field to choose a column, or use Tab to switch fields and Enter to open the list. Left and Right cycle choices immediately. Up and Down browse rows. The wheel zooms over the map and browses rows elsewhere. Esc dismisses the picker or returns to your workspace. To remap Alt+A, set `visualize_results` in `[keys]`.
+
+The [offline basemap](docs/v1.5/basemap.md) ships inside bigtui. Try `world` in mock mode, press Ctrl+R and Alt+A, then **W** for the whole world. Zoom in with `+` or the wheel to reveal regions, rivers, highways, districts and selected roads. Drag or use Shift+arrows to pan. **B** hides or restores the basemap. Run `python3 docs/v1.5/guide.py --basemap` for a step-by-step tour.
 
 The [visualizer](docs/v1.5/plan.md) uses only the visible page, including its filters and sort order. It reads GEOGRAPHY, WKT and GeoJSON geometry objects locally. The map uses an approximate coordinate projection without external tiles. It draws points, lines, polygon rings, multipart shapes and mixed collections.
 

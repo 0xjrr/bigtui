@@ -4,7 +4,8 @@
 
 - Added **Alt+A** for full-screen maps, bars, lines and scatter charts from the current result page. Pick columns by keyboard or mouse.
 - Added local WKT and GeoJSON previews for all seven BigQuery geometry families, including holes, separate parts and mixed collections.
-- Added the `atlas` mock fixture and a [guided offline tour](docs/v1.5/plan.md#guided-preview).
+- Bundled a [world basemap](docs/v1.5/basemap.md) with zoom-dependent boundaries, rivers, roads and city labels. Press W for the world, drag to pan and use the wheel to zoom. No map downloads are needed.
+- Added the `atlas` and `world` mock fixtures and a [guided offline tour](docs/v1.5/plan.md#guided-preview).
 
 ## v1.4 (unreleased)
 

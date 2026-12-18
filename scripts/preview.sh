@@ -11,7 +11,7 @@ if [[ ${1:-} == --watch ]]; then
     while preview_tmux list-panes -a -F '#{pane_id}' | grep -Fxq "$pane"; do
         branch=$(git branch --show-current)
         # Include untracked source files and ignore generated binaries and docs.
-        signature=$(find cmd internal -name '*.go' ! -name '*_test.go' -exec cksum {} + | LC_ALL=C sort | cksum)
+        signature=$(find cmd internal \( -name '*.go' -o -name 'world.bin' \) ! -name '*_test.go' -exec cksum {} + | LC_ALL=C sort | cksum)
         signature="$branch $signature $(cksum go.mod go.sum)"
         if [[ "$signature" != "$last" ]]; then
             last=$signature

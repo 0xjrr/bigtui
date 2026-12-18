@@ -17,6 +17,15 @@ type ink byte
 
 const (
 	grid ink = iota
+	land
+	district
+	road
+	river
+	highway
+	province
+	frontier
+	coast
+	city
 	fill
 	stroke
 	selectedFill
@@ -62,7 +71,7 @@ func (c *canvas) dot(x, y int, col ink) {
 	if b == nil || b.color > col {
 		return
 	}
-	if b.color != col && (b.color == fill || b.color == selectedFill) {
+	if b.color != col && (b.color <= fill || b.color == selectedFill) {
 		b.dots = 0
 	}
 	b.dots |= bits[x%2][y%4]
@@ -77,10 +86,71 @@ func (c *canvas) line(a, b pixel, col ink) {
 		return
 	}
 	dx, dy := b.x-a.x, b.y-a.y
-	steps := max(1, int(math.Abs(float64(dx))), int(math.Abs(float64(dy))))
-	for i := 0; i <= steps; i++ {
-		c.dot(a.x+int(math.Round(float64(i*dx)/float64(steps))), a.y+int(math.Round(float64(i*dy)/float64(steps))), col)
+	// Clip the dominant axis before rasterization. A continent-spanning edge
+	// can otherwise cost millions of steps at local zoom.
+	start, delta, limit := a.x, dx, c.w
+	if math.Abs(float64(dy)) > math.Abs(float64(dx)) {
+		start, delta, limit = a.y, dy, c.h
 	}
+	if delta == 0 {
+		c.dot(a.x, a.y, col)
+		return
+	}
+	steps := int(math.Abs(float64(delta)))
+	first, last := -start, limit-1-start
+	if delta < 0 {
+		first, last = -last, -first
+	}
+	for i := max(0, first); i <= min(steps, last); i++ {
+		f := float64(i) / float64(steps)
+		x, y := a.x+int(math.Round(f*float64(dx))), a.y+int(math.Round(f*float64(dy)))
+		if col != district || (x+y*2)%4 < 2 {
+			c.dot(x, y, col)
+		}
+	}
+}
+
+// Split edges at the meridian opposite the view center. Close each polygon
+// fragment along that seam so a date-line crossing cannot fill the whole map.
+func (c *canvas) drawPath(v viewport, path []Point, col ink, polygon bool, rings [][]pixel) [][]pixel {
+	var fragments [][]pixel
+	var prev Point
+	var last pixel
+	var line []pixel
+	for i, p := range path {
+		p.X = v.center.X + math.Remainder(p.X-v.center.X, 360)
+		next := v.project(p)
+		if i > 0 {
+			if math.Abs(p.X-prev.X) > 180 {
+				side := math.Copysign(180, prev.X-p.X)
+				seam := v.center.X + side
+				y := prev.Y + (p.Y-prev.Y)*(seam-prev.X)/(p.X+2*side-prev.X)
+				end := v.project(Point{seam, y})
+				c.line(last, end, col)
+				last = v.project(Point{v.center.X - side, y})
+				if polygon {
+					fragments = append(fragments, append(line, end))
+					line = []pixel{last}
+				}
+			}
+			c.line(last, next, col)
+		}
+		if polygon {
+			line = append(line, next)
+		}
+		prev, last = p, next
+	}
+	if !polygon {
+		return rings
+	}
+	if len(fragments) == 0 {
+		return append(rings, line)
+	}
+	fragments[0] = append(line, fragments[0]...)
+	for _, f := range fragments {
+		rings = append(rings, append(f, f[0]))
+	}
+	return rings
 }
 
 // Scan each row across all rings together. Even-odd crossings naturally
@@ -158,15 +228,7 @@ func (c *canvas) label(p pixel, name string, active bool) {
 }
 
 func (c *canvas) render() []string {
-	styles := []lipgloss.Style{
-		lipgloss.NewStyle().Foreground(theme.Current.Border),
-		lipgloss.NewStyle().Foreground(theme.Current.Literal).Faint(true),
-		lipgloss.NewStyle().Foreground(theme.Current.Literal),
-		lipgloss.NewStyle().Foreground(theme.Current.Accent).Faint(true),
-		lipgloss.NewStyle().Foreground(theme.Current.Accent).Bold(true),
-		lipgloss.NewStyle().Foreground(theme.Current.Keyword).Bold(true),
-		lipgloss.NewStyle().Foreground(theme.Current.Accent).Bold(true),
-	}
+	styles := mapStyles()
 	rows := make([]string, c.h/4)
 	for y := range rows {
 		var line, run strings.Builder
@@ -183,7 +245,7 @@ func (c *canvas) render() []string {
 				color = b.color
 			}
 			switch {
-			case b.color >= point || b.mark != "":
+			case b.color == city || b.color >= point || b.mark != "":
 				run.WriteString(b.mark)
 			case b.dots > 0:
 				run.WriteRune(0x2800 + rune(b.dots))

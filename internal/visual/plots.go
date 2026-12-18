@@ -18,11 +18,7 @@ type Datum struct {
 	Shape Shape
 }
 
-func Map(data []Datum, selected, width, height, zoom int, solo bool) []string {
-	if solo {
-		data = data[selected : selected+1]
-		selected = 0
-	}
+func fitMap(data []Datum, w, h int, world bool) (viewport, float64) {
 	var xs []float64
 	south, north := 90.0, -90.0
 	for _, d := range data {
@@ -36,31 +32,95 @@ func Map(data []Datum, selected, width, height, zoom int, solo bool) []string {
 		}
 	}
 	if len(xs) == 0 {
-		return nil
+		return viewport{}, 0
 	}
 	cut := longitudeCut(xs)
 	west, east := cut, cut
 	for _, x := range xs {
 		east = max(east, unwrap(x, cut))
 	}
-	c := newCanvas(width, height-2)
 	// Equirectangular projection with local longitude scale and approximately
 	// square Braille dots. Avoid singular scales at high latitudes.
 	mid := Point{(west + east) / 2, (north + south) / 2}
 	ratio := max(.01, math.Cos(mid.Y*math.Pi/180))
-	span := max((east-west)*ratio/float64(c.w-1), (north-south)/float64(c.h-1))
+	span := max((east-west)*ratio/float64(w-1), (north-south)/float64(h-1))
 	if span < 1e-14 {
-		span = .02 / float64(c.h)
+		span = 1 / float64(h)
 	}
-	scale := .82 * math.Exp2(float64(zoom)) / span
-	if zoom > 0 {
+	worldScale := min(float64(w-1)/360, float64(h-1)/180)
+	base := .82 / span
+	if world || base <= worldScale {
+		base = worldScale
+		mid = Point{}
+		ratio = 1
+	}
+	return viewport{mid, base * ratio, base, w, h}, worldScale
+}
+
+const maxScale = 1e6
+
+// ZoomBy stops at the world extent so the next zoom-in always takes effect.
+func (camera *Camera) ZoomBy(data []Datum, selected, width, height, delta int) {
+	if len(data) == 0 || width < 2 || height < 3 {
+		return
+	}
+	if camera.Solo {
+		data = data[selected : selected+1]
+	}
+	fit, worldScale := fitMap(data, width*2, (height-2)*4, camera.World)
+	if fit.sy == 0 {
+		return
+	}
+	lo := int(math.Floor(math.Log2(worldScale / fit.sy)))
+	hi := max(0, min(11, int(math.Ceil(math.Log2(maxScale/fit.sy)))))
+	z := max(lo, min(hi, camera.Zoom+delta))
+	if z == lo || camera.Zoom <= lo {
+		camera.PanX, camera.PanY = 0, 0
+	} else {
+		// Preserve the geographic offset when zooming a panned view.
+		factor := math.Exp2(float64(z - camera.Zoom))
+		camera.PanX *= factor
+		camera.PanY *= factor
+	}
+	camera.Zoom = z
+}
+
+func Map(data []Datum, selected, width, height int, camera Camera) []string {
+	if camera.Solo {
+		data = data[selected : selected+1]
+		selected = 0
+	}
+	c := newCanvas(width, height-2)
+	fit, worldScale := fitMap(data, c.w, c.h, camera.World)
+	if fit.sy == 0 {
+		return nil
+	}
+	mid, ratio := fit.center, fit.sx/fit.sy
+	scale := min(maxScale, max(worldScale, fit.sy*math.Exp2(float64(camera.Zoom))))
+	if scale <= worldScale {
+		mid = Point{}
+		ratio = 1
+	} else if camera.Zoom > 0 {
 		anchor := data[selected].Shape.Parts[0].Paths[0][0]
-		mid = Point{unwrap(anchor.X, cut), anchor.Y}
+		mid = Point{anchor.X, anchor.Y}
+		ratio = max(.01, math.Cos(mid.Y*math.Pi/180))
+	}
+	mid.X = math.Remainder(mid.X+camera.PanX*float64(c.w)/(scale*ratio), 360)
+	mid.Y = max(-90, min(90, mid.Y+camera.PanY*float64(c.h)/scale))
+	if float64(c.w-1)/(scale*ratio) >= 360 {
+		mid.X = 0
+	}
+	if float64(c.h-1)/scale >= 180 {
+		mid.Y = 0
+	}
+	view := viewport{mid, scale * ratio, scale, c.w, c.h}
+	var places []place
+	if !camera.Plain {
+		places = c.basemap(view)
 	}
 	project := func(p Point) pixel {
-		x := (unwrap(p.X, cut) - mid.X) * ratio * scale
-		y := (mid.Y - p.Y) * scale
-		return pixel{int(math.Round(float64(c.w-1)/2 + x)), int(math.Round(float64(c.h-1)/2 + y))}
+		p.X = mid.X + math.Remainder(p.X-mid.X, 360)
+		return view.project(p)
 	}
 	anchors := make([]pixel, len(data))
 	for i, d := range data {
@@ -75,16 +135,7 @@ func Map(data []Datum, selected, width, height, zoom int, solo bool) []string {
 					c.marker(project(path[0]), i == selected)
 					continue
 				}
-				ring := make([]pixel, len(path))
-				for j, p := range path {
-					ring[j] = project(p)
-					if j > 0 && math.Abs(unwrap(path[j-1].X, cut)-unwrap(p.X, cut)) <= 180 {
-						c.line(ring[j-1], ring[j], edge)
-					}
-				}
-				if part.Polygon {
-					rings = append(rings, ring)
-				}
+				rings = c.drawPath(view, path, edge, part.Polygon, rings)
 			}
 			if part.Polygon {
 				c.polygon(rings, interior)
@@ -97,10 +148,22 @@ func Map(data []Datum, selected, width, height, zoom int, solo bool) []string {
 		j := (selected + i) % len(data)
 		c.label(anchors[j], data[j].Label, j == selected)
 	}
-	west, east = mid.X-float64(c.w-1)/2/scale/ratio, mid.X+float64(c.w-1)/2/scale/ratio
+	c.cities(places)
+	half := min(180.0, float64(c.w-1)/2/view.sx)
+	west, east := mid.X-half, mid.X+half
 	top := coordinate(min(90, mid.Y+float64(c.h-1)/2/scale), false) + "  ↑"
 	bottom := coordinate(max(-90, mid.Y-float64(c.h-1)/2/scale), false)
-	rows := []string{ends(coordinate(west, true), top, width)}
+	caption := "Basemap off"
+	if !camera.Plain {
+		caption = "Local · " + view.level().name()
+	}
+	left := coordinate(west, true)
+	gap := width - lipgloss.Width(left+top+caption)
+	first := ends(left, top, width)
+	if gap >= 2 {
+		first = theme.Dim(left + strings.Repeat(" ", gap/2) + caption + strings.Repeat(" ", gap-gap/2) + top)
+	}
+	rows := []string{first}
 	rows = append(rows, c.render()...)
 	return append(rows, ends(bottom, coordinate(east, true), width))
 }

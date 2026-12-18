@@ -18,3 +18,18 @@ func atlas() Result {
 	r.Total = uint64(len(r.Rows))
 	return r
 }
+
+// Approximate city centers for the offline zoom walkthrough.
+func worldCities() Result {
+	r := Result{Columns: []string{"city", "location"}, Types: []string{"STRING", "GEOGRAPHY"}}
+	for _, pair := range [][2]string{
+		{"London", "POINT(-0.1276 51.5072)"}, {"New York", "POINT(-74.006 40.713)"},
+		{"São Paulo", "POINT(-46.633 -23.551)"}, {"Nairobi", "POINT(36.822 -1.292)"},
+		{"Mumbai", "POINT(72.878 19.076)"}, {"Tokyo", "POINT(139.692 35.690)"},
+		{"Sydney", "POINT(151.209 -33.869)"},
+	} {
+		r.Rows = append(r.Rows, Row{Values: []string{pair[0], pair[1]}})
+	}
+	r.Total = uint64(len(r.Rows))
+	return r
+}

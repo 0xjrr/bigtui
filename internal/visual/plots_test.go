@@ -31,7 +31,7 @@ func TestGeometryFamilies(t *testing.T) {
 				t.Fatalf("%s: %+v", src, shape)
 			}
 			for _, zoom := range []int{0, 3} {
-				lines := Map([]Datum{{Shape: shape, Label: "東京"}}, 0, 48, 14, zoom, true)
+				lines := Map([]Datum{{Shape: shape, Label: "東京"}}, 0, 48, 14, Camera{Zoom: zoom, Solo: true})
 				if len(lines) != 14 || !strings.Contains(strings.Join(lines, ""), "◆") {
 					t.Fatal("missing marker", src)
 				}
@@ -67,7 +67,7 @@ func TestPolygonHolesAndSeparatedParts(t *testing.T) {
 	if !ok {
 		t.Fatal("multi")
 	}
-	for _, line := range Map([]Datum{{Shape: shape}}, 0, 80, 20, 0, false)[1:19] {
+	for _, line := range Map([]Datum{{Shape: shape}}, 0, 80, 20, Camera{Plain: true})[1:19] {
 		cells := []rune(line)
 		for _, r := range cells[34:46] {
 			if r != ' ' && r != '·' {

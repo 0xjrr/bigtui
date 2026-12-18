@@ -49,7 +49,7 @@ func TestVisualizeWorkspaceAndKeyboard(t *testing.T) {
 	}
 	m, _ = typeRunes(m, '0')
 	m, _ = press(m, tea.KeyRight)
-	if m.viz.solo || m.viz.zoom != 0 || m.viz.fieldName(0) != "hub" || m.viz.data[0].Shape.Kind != "Point" {
+	if m.viz.camera.Solo || m.viz.camera.Zoom != 0 || m.viz.fieldName(0) != "hub" || m.viz.data[0].Shape.Kind != "Point" {
 		t.Fatal("wrong geometry field")
 	}
 	m, _ = typeRunes(m, '2')
@@ -89,6 +89,64 @@ func TestVisualizeWorkspaceAndKeyboard(t *testing.T) {
 	m.visualize()
 	if m.viz.mode != barMode || m.viz.fieldName(0) != "name" {
 		t.Fatal("old columns leaked into new results")
+	}
+}
+
+func TestVisualizeOfflineMapControls(t *testing.T) {
+	r, err := (bigquery.OfflineClient{}).Query(context.Background(), "", "world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newMockModel()
+	m.resize(140, 40)
+	m.setResult(0, r)
+	before := m.View()
+	m, _ = send(m, altVisualKey())
+	m, _ = typeRunes(m, 'w')
+	v := m.viz
+	if !v.camera.World || !strings.Contains(m.View(), "Local · World") || len(v.data) != 7 {
+		t.Fatal("missing world fixture or local overview")
+	}
+	m, _ = typeRunes(m, '-')
+	if v.camera.Zoom != 0 {
+		t.Fatal("zoomed past world")
+	}
+	for i := 0; i < 8; i++ {
+		m.handleMouse(tea.MouseMsg{Button: tea.MouseButtonWheelUp, X: 70, Y: 14, Action: tea.MouseActionPress})
+		if v.camera.Zoom != i+1 || v.row() != 0 {
+			t.Fatal("wheel did not zoom on London")
+		}
+	}
+	if !strings.Contains(m.View(), "Local · Roads") {
+		t.Fatal("expected local roads")
+	}
+	m, _ = press(m, tea.KeyShiftRight)
+	if v.camera.PanX <= 0 {
+		t.Fatal("keyboard pan")
+	}
+	x := v.camera.PanX
+	for i, action := range []tea.MouseAction{tea.MouseActionPress, tea.MouseActionMotion, tea.MouseActionRelease} {
+		m.handleMouse(tea.MouseMsg{Button: tea.MouseButtonLeft, X: 70 + i, Y: 14 + i, Action: action})
+	}
+	if v.dragOrigin != nil || v.camera.PanX >= x || v.camera.PanY <= 0 {
+		t.Fatal("drag or release")
+	}
+	m, _ = typeRunes(m, 'b')
+	if !strings.Contains(m.View(), "Basemap off") || !strings.Contains(m.View(), "◆") {
+		t.Fatal("toggle hid result")
+	}
+	m, _ = typeRunes(m, 'f')
+	if !v.camera.Solo || !v.camera.Plain || v.camera.PanX != 0 || v.camera.PanY != 0 {
+		t.Fatal("isolate lost layer setting or kept pan")
+	}
+	m, _ = typeRunes(m, 'b')
+	m, _ = typeRunes(m, '0')
+	if v.camera.Solo || v.camera.World || v.camera.Plain || v.camera.Zoom != 0 {
+		t.Fatal("did not fit page")
+	}
+	m, _ = press(m, tea.KeyEscape)
+	if before != m.View() || len(m.tabs[0].history) != 0 {
+		t.Fatal("map changed workspace")
 	}
 }
 
