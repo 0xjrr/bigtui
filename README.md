@@ -2,14 +2,14 @@
 
 **A terminal workspace for BigQuery.** Browse tables across projects, write SQL with schema-aware completion, and inspect results alongside your query. Check the estimated bytes before a run and set a billing limit with **F7**.
 
-[Install](#install) · [Quick start](#run) · [SQL and history](#write-sql-and-revisit-a-run) · [CSV export](#from-query-to-csv) · [Keyboard shortcuts](#keyboard-shortcuts) · [Configuration](docs/v1.4/settings.md) · [Releases](https://github.com/0xjrr/bigtui/releases)
+[Install](#install) · [Quick start](#run) · [SQL and history](#write-sql-and-revisit-a-run) · [CSV export](#from-query-to-csv) · [Explore results](#explore-results-without-rerunning-sql) · [Keyboard shortcuts](#keyboard-shortcuts) · [Configuration](docs/v1.4/settings.md) · [Releases](https://github.com/0xjrr/bigtui/releases)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/v1.4/media/workspace-light.png">
   <img src="docs/v1.4/media/workspace.png" alt="bigtui with the store_sales table selected in Explorer, a revenue query in the editor and Braga’s online sales highlighted in Results">
 </picture>
 
-*Both walkthroughs use fictional retail data in Alacritty with JetBrains Mono. Follow the shortcuts along the bottom of each recording.*
+*All three walkthroughs use fictional retail data in Alacritty with JetBrains Mono. Follow the shortcuts along the bottom of each recording.*
 
 ## Write SQL and revisit a run
 
@@ -136,7 +136,7 @@ bigtui --mock
 
 No Google account is required. Type `pages` and press **Ctrl+R** to load the first page of 1,025 sample rows. Press **Tab** to browse the grid, then **Page Down** for the next page. Try `details` for nested data, `slow` to practice cancellation with **F6**, `error` for a syntax error, `large` for a 5 TB estimate or `SELECT 1` for a cache hit.
 
-Offline mode uses built-in fixtures and never contacts BigQuery. The retail catalog in the recording was created for the walkthrough.
+Offline mode uses built-in fixtures and never contacts BigQuery. The retail catalog in the recordings was created for these walkthroughs.
 
 ### Connect to BigQuery
 
@@ -157,6 +157,19 @@ Use `--project` to select the billing project or press **Ctrl+B** in Explorer. O
 - **Run History** shows earlier runs in the current tab. Press **Alt+H** to search across tabs.
 
 Click to focus a panel or use **Tab** and **Shift+Tab**. Clicking in SQL places the cursor. Clicking a panel title or border preserves the selection. Drag the inner divider of Explorer or History to resize it, or focus the panel and use **Alt+-** and **Alt+=**. The editor and grid stay aligned.
+
+### Explore results without rerunning SQL
+
+Which city had the lowest in-store revenue on this page? Filter the 20 rows to 11 in-store sales records, sort by revenue and inspect how customers paid in Guimarães.
+
+![Filter the current page to Store, sort by revenue, inspect the payment breakdown in row 20 as formatted JSON, then restore the original page](docs/v1.4/media/explore-results.gif)
+
+1. In Results, press **Ctrl+P**, choose **Filter rows on page** and enter `Store`.
+2. Move to `revenue_eur` and choose **Sort page by column** from **Ctrl+P**. The lowest value comes first and keeps its original row number, 20.
+3. Move right to `payment_mix` and press **Alt+I** to see the full JSON. The three payment counts add up to 221 orders.
+4. Press **Esc**, then **Ctrl+P** and choose **Reset page sort and filter** to restore the original order.
+
+These changes apply only to the loaded page. A full export still includes every row returned by the query.
 
 ## Customization and recovery
 
