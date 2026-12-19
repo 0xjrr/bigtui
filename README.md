@@ -1,16 +1,35 @@
 # bigtui
 
-A keyboard-first terminal workspace for querying BigQuery across projects, built with Go and Charm.
+**A terminal workspace for BigQuery.** Browse tables across projects, write SQL with schema-aware completion, and inspect results alongside your query. Check the estimated bytes before a run and set a billing limit with **F7**.
 
-![Offline BigQuery workspace](docs/v1.1/workspace.svg)
+[Install](#install) · [Quick start](#run) · [Watch the walkthrough](#from-query-to-csv) · [Keyboard shortcuts](#keyboard-shortcuts) · [Configuration](docs/v1.4/settings.md) · [Releases](https://github.com/0xjrr/bigtui/releases)
 
-[Compact terminal](docs/v1.1/compact.svg) · [Offline recording](docs/v1.1/demo.cast) (play with `asciinema play docs/v1.1/demo.cast`)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/v1.4/media/workspace-light.png">
+  <img src="docs/v1.4/media/workspace.png" alt="bigtui with the store_sales table selected in Explorer, a revenue query in the editor and Braga’s online sales highlighted in Results">
+</picture>
 
-**Ctrl+P** opens the command palette. F1 opens help. F2 names a tab. F4 expands results. Toggle Explorer and History with F9 and F10. Drag either faint vertical divider to resize its side panel, or focus the panel and use `Alt+-` or `Alt+=`. Query Editor and Results share the remaining width. Tab cycles through visible panels. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
+## From query to CSV
+
+Which cities bring in the most online revenue? Find the sales table, check its columns, then narrow the query to online orders and export the nine matching rows.
+
+![A 24-second terminal recording showing table search, schema inspection, SQL editing, query execution, expanded results and CSV export](docs/v1.4/media/query-to-csv.gif)
+
+*Recorded in Alacritty with JetBrains Mono using fictional retail data. The strip below the workspace shows the keys used in each step.*
+
+| Step | In bigtui |
+| --- | --- |
+| Find the table | Press **Ctrl+S**, type `store_sales` and press **Enter**. Press **Enter** again to inspect the schema. |
+| Edit the query | Press **Esc** to close the schema and **Tab** to focus the editor. Replace the filter with `WHERE channel = 'Online'`. |
+| Run | Press **Ctrl+R**. The result changes from 20 rows to 9. |
+| Compare revenue | Press **Tab** to focus Results, use the arrows to select a value and press **F4** to expand or restore the grid. |
+| Export | Press **Ctrl+P**, search for `export` and choose **Export full results as CSV**. Enter a file path and confirm. |
 
 ## Install
 
 [Download the latest stable release](https://github.com/0xjrr/bigtui/releases/latest) or use a package manager below. Release binaries are standalone.
+
+[Homebrew](#homebrew) · [Scoop](#scoop-windows) · [WinGet](#winget-windows) · [APT](#debian-and-ubuntu-apt) · [DNF](#fedora-and-compatible-systems-dnf) · [Go](#go)
 
 ### Homebrew
 
@@ -74,7 +93,7 @@ For a standalone installation, download a `.deb` or `.rpm` from the [release pag
 
 ### Release archives
 
-Linux and macOS `.tar.gz` archives are available for AMD64 and ARM64. Extract the archive and place the binary on your `PATH`:
+Linux and macOS `.tar.gz` archives are available for AMD64 and ARM64. Extract the archive and place the binary on your `PATH`. This example uses the Linux AMD64 release.
 
 ```sh
 tar -xzf bigtui_1.4.0_linux_amd64.tar.gz
@@ -83,45 +102,49 @@ sudo install -m 0755 bigtui /usr/local/bin/bigtui
 
 Use the `darwin_amd64` archive for Intel Macs and `darwin_arm64` for Apple Silicon Macs.
 
+Every release includes checksums in `checksums.txt`. Verify downloaded files with `sha256sum` before installing them.
+
 ### Go
 
-Users with Go installed can install the command directly from the tagged module:
+Install the latest tagged module directly with Go.
 
 ```sh
 go install github.com/0xjrr/bigtui/cmd/bigtui@latest
 ```
 
-Every release includes checksums in `checksums.txt`. Verify downloaded files with `sha256sum` before installing them.
-
-For live BigQuery access, bigtui requires Google Application Default Credentials and BigQuery access. The `gcloud` CLI is needed only when credentials have not already been configured.
-
 ## Run
 
-```sh
-go run ./cmd/bigtui
-```
-
-On startup, bigtui checks for Google Application Default Credentials. If none are available, it automatically starts the interactive `gcloud auth application-default login` flow before opening the TUI. The `gcloud` CLI must be installed and available on `PATH`.
-
-The default screen loads the Google Cloud projects available to the authenticated user and lists them in a fixed-size, scrolling pane. Datasets load when a project is expanded, tables and views load when a dataset is expanded, and table metadata plus five-row previews load only when a resource is inspected. Hidden datasets are excluded by default; focus the projects pane and press `ctrl+h` to show or hide them. This keeps startup responsive for accounts with many projects and tables. If the account has no accessible projects or datasets, the empty state is shown.
-
-Left-click a panel to focus it, or use `tab` and `shift+tab` to move between panels.
-
-Click a panel title or border to focus it without moving the selection. Click in SQL to place the cursor. In Explorer, click a project or dataset to expand or collapse it, then click a table or view to select it. Press `Enter` to inspect it. Click a value in Results or in the table preview to highlight it. The mouse wheel scrolls Explorer, table details and Results under the pointer. Scrolling past the end of a results page loads the next one.
-
-Press `ctrl+r` in the editor to run a query and `?` outside the editor to open the keymap. The query editor suggests projects, datasets, tables, views, columns, and SQL keywords automatically as you type; use up/down to navigate, `enter` to accept, and `esc` to dismiss.
-
-For UI testing without relying on BigQuery resources, start with the fixture catalog:
+### Try it offline
 
 ```sh
-go run ./cmd/bigtui --mock
+bigtui --mock
 ```
 
-Offline mode skips authentication and never contacts BigQuery. Try `SELECT 1` for a cache hit, `pages` for 1,025 sample rows, `slow` to try cancellation, `error` to see an error location and `large` to simulate a 5 TB estimate. Other queries show sample customer rows.
+No Google account is required. Type `pages` and press **Ctrl+R** to load the first page of 1,025 sample rows. Press **Tab** to browse the grid, then **Page Down** for the next page. Try `details` for nested data, `slow` to practice cancellation with **F6**, `error` for a syntax error, `large` for a 5 TB estimate or `SELECT 1` for a cache hit.
 
-### Customization and recovery in v1.4
+Offline mode uses built-in fixtures and never contacts BigQuery. The retail catalog in the recording was created for the walkthrough.
 
-Run `python3 docs/v1.4/guide.py` for a [self-paced offline demo](docs/v1.4/plan.md#guided-preview). The lower pane shows each command and what to look for. Press **N** to advance, **R** to replay, **B** to go back or **Q** to return to the watched preview.
+### Connect to BigQuery
+
+```sh
+bigtui
+bigtui --project YOUR_PROJECT_ID --file report.sql
+```
+
+bigtui uses Google Application Default Credentials. If none are available, it starts `gcloud auth application-default login`, which requires the Google Cloud CLI on your `PATH`. Your account needs access to the projects and data you query.
+
+Use `--project` to select the billing project or press **Ctrl+B** in Explorer. Opening SQL with `--file` or `--sql-file` leaves it unsubmitted and defers the first estimate until you edit it.
+
+### Navigate the workspace
+
+- **Explorer** loads datasets and tables as you expand them. Press **Ctrl+H** to include hidden datasets. Press **Enter** on a table to load its metadata and a preview of up to five rows.
+- **Query Editor** suggests projects, datasets, tables, views, columns, functions and SQL keywords. Choose a suggestion with the arrows and **Enter**, or dismiss it with **Esc**.
+- **Results** supports cell selection and scrolling across pages. Click a value in the grid or table preview to select it.
+- **Run History** shows earlier runs in the current tab. Press **Alt+H** to search across tabs.
+
+Click to focus a panel or use **Tab** and **Shift+Tab**. Clicking in SQL places the cursor. Clicking a panel title or border preserves the selection. Drag the inner divider of Explorer or History to resize it, or focus the panel and use **Alt+-** and **Alt+=**. The editor and grid stay aligned.
+
+## Customization and recovery
 
 Start with the [example config.toml](docs/v1.4/config.toml). Linux uses `~/.config/bigtui/config.toml` unless `XDG_CONFIG_HOME` is set. The [settings guide](docs/v1.4/settings.md) covers other platforms, shortcut assignments, storage and clearing saved data. You can try options for a single launch.
 
@@ -133,21 +156,17 @@ bigtui --mock --no-config
 
 **Draft recovery is off by default.** Enable `restore_session = true` or use `--restore-session` to keep a private plaintext snapshot of open SQL, tabs, pins, cursors and layout. Recovery opens drafts without running or estimating them. `--restore-session=false` skips that snapshot for one launch. Run history is a separate opt-in setting.
 
-### Productivity in v1.3
+## Keyboard shortcuts
 
-Run `python3 docs/v1.3/guide.py` from this checkout for the [15-step offline walkthrough](docs/v1.3/plan.md#guided-preview). The lower pane explains each action. Press **N** to advance, **R** to replay, **B** to go back or **Q** to return to the watched preview. The guide uses temporary files, mock data and an isolated configuration directory.
-
-```sh
-go run ./cmd/bigtui --version
-go run ./cmd/bigtui --mock --project sandbox-analytics --page-size 3
-go run ./cmd/bigtui --mock --file report.sql
-```
-
-`--file` and `--sql-file` open SQL for editing. Loading a file leaves it unsubmitted and defers the first estimate until an edit. `--project` selects the initial billing project by ID. If it is unavailable, choose an accessible project with Ctrl+B in Explorer before running a query.
+Press **F1** for the full keymap or **?** outside the editor. Use **Ctrl+P** to find a command by name.
 
 | Shortcut | Action |
 | --- | --- |
-| Ctrl+P | Search commands by name or shortcut. Use arrows to choose, Enter to confirm and Esc to dismiss. |
+| Ctrl+N / Ctrl+W | Open or close a query tab. |
+| Ctrl+Left / Ctrl+Right | Switch tabs. |
+| F2 | Rename the active tab. |
+| F4 | Expand or restore Results. |
+| F9 / F10 | Toggle Explorer or History. |
 | Ctrl+O / Alt+S | Open a file in a new tab or save the active SQL. Type `OVERWRITE` to replace an existing file. |
 | Ctrl+Z / Ctrl+Y | Undo or redo in the active tab. |
 | Alt+Q / Alt+/ | Format SQL or toggle comments on the current line or selected lines. |
@@ -168,9 +187,7 @@ go run ./cmd/bigtui --mock --file report.sql
 
 **Local data.** Save a query with **Save query in library** and a name such as `reports/monthly`. Saved SQL and favorites live in the `bigtui` directory under the OS user configuration directory. Recent resources and closed tabs stay in memory. Edits and pins stay in memory unless you enable draft recovery. Run history is in memory by default. `--history` opts into a private `history.json` file with the last 1,000 runs, including their SQL and billing project. With history enabled, choose **Clear run history** and type `CLEAR` to remove the file and clear open-tab history. History contains plaintext SQL, so avoid enabling it for sensitive queries.
 
-### Query controls in v1.2
-
-Run `python3 docs/v1.2/guide.py` for a [self-paced offline walkthrough](docs/v1.2/plan.md#guided-preview). Add `--mouse` for the [nine-step mouse guide](docs/v1.2/plan.md#mouse-walkthrough). The lower pane explains each action and waits for **N** to advance or **R** to replay.
+### Query controls
 
 | Key | Action |
 | --- | --- |
@@ -185,9 +202,30 @@ The header shows the billing project and limit. The dry run estimates the **whol
 
 Set initial options with `--max-bytes-billed` (default 0) and `--page-size` (default 100, range 1–10,000). Each tab retains one result page. A failed page read can be retried without running the query again. The app waits up to 30 minutes for a job, then requests cancellation. A timeout leaves the remote outcome uncertain.
 
-### Development data
+## Architecture
 
-To create real BigQuery demo data in an accessible project during development, run the standalone seed utility:
+- `internal/app` contains the Bubble Tea model and keyboard-driven workspace.
+- `internal/bigquery` runs queries using Application Default Credentials.
+- `internal/completion` provides SQL, function and catalog suggestions.
+- `internal/project` discovers projects and loads catalog metadata.
+
+The editor combines keyword, function and catalog suggestions through `completion.Provider`. The built-in [catalog](internal/completion/catalog.go) includes descriptions from the [GoogleSQL function reference](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/functions-all). Additional providers can implement the same interface.
+
+Completion loads datasets when you enter a `FROM` or `JOIN` context, then discovers tables and views once you name a dataset. It reuses Explorer’s cache and hidden-dataset setting. After the catalog loads, suggestions run locally.
+
+## Development
+
+From a checkout, use the Go toolchain to start the app and run checks.
+
+```sh
+go run ./cmd/bigtui --mock
+go test ./...
+go vet ./...
+```
+
+### Seed a development project
+
+The seed utility writes to a real BigQuery project. Use a project intended for development.
 
 ```sh
 go run ./cmd/bigtui-seed --project YOUR_PROJECT_ID
@@ -197,28 +235,23 @@ This creates or replaces the `bigtui_demo` dataset, `customers` and `orders` tab
 
 The seed utility is a development tool and is not included in production release packages.
 
-## Architecture
+### Guided walkthroughs
 
-- `internal/app`: Bubble Tea model and keyboard-driven workspace.
-- `internal/bigquery`: BigQuery transport boundary, backed by Application Default Credentials.
-- `internal/completion`: provider chain for LSP and AI completion adapters.
-- `internal/project`: project/session state.
+Run a guide from the repository root with Python 3, tmux, Bash, Git and Go installed. The guide shows the input and expected result in a separate pane. Press **N** to advance, **R** to replay, **B** to go back or **Q** to return to the workspace.
 
-Completion providers implement `completion.Provider`, so an LSP client (such as [bqls](https://github.com/kitagry/bqls)) or AI agent can be attached without coupling it to the TUI or BigQuery transport. By default, the query editor suggests completions automatically as you type using three built-in providers: `completion.KeywordProvider`, `completion.FunctionProvider`, and `completion.CatalogProvider`. The keyword and official BigQuery function mappings live in `internal/completion/catalog.go`; function descriptions are sourced from the [BigQuery Standard SQL functions reference](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/functions-all). Dataset discovery is requested only when completion enters a `FROM`/`JOIN` resource context, and table/view discovery is requested only after a dataset is named. These requests reuse the Projects pane cache and honor its hidden-dataset setting. Providers are synchronous and local once data is loaded, so no subprocess or extra catalog request is needed. Wiring in an LSP-backed provider later is possible by implementing `completion.Provider` and adding it to the providers merged in `internal/app`.
-
-## Development
-
-```sh
-go test ./...
-go vet ./...
-```
+| Guide | Command |
+| --- | --- |
+| [Customization and recovery](docs/v1.4/plan.md#guided-preview) | `python3 docs/v1.4/guide.py` |
+| [Editing, discovery and export](docs/v1.3/plan.md#guided-preview) | `python3 docs/v1.3/guide.py` |
+| [Query controls](docs/v1.2/plan.md#guided-preview) | `python3 docs/v1.2/guide.py` |
+| [Mouse navigation](docs/v1.2/plan.md#mouse-walkthrough) | `python3 docs/v1.2/guide.py --mouse` |
 
 ### Live preview
 
 See the [version plans](docs/plan.md) for milestones and preview controls. Run
 `bash scripts/preview.sh` with Go, Git and tmux installed. The app restarts in
 the same terminal on successful Go source builds, discarding preview edits.
-Build errors stay in `dist/preview/build.log` while the previous app keeps running.
+Build errors stay in `dist/preview/build.log` while the previous app keeps running. In VS Code, run the **bigtui: follow preview tests** task to view the same log as the pane under the preview.
 
 ## Release
 
