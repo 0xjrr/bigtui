@@ -2,14 +2,14 @@
 
 **A terminal workspace for BigQuery.** Browse tables across projects, write SQL with schema-aware completion, and inspect results alongside your query. Check the estimated bytes before a run and set a billing limit with **F7**.
 
-[Install](#install) · [Quick start](#run) · [SQL and history](#write-sql-and-revisit-a-run) · [CSV export](#from-query-to-csv) · [Explore results](#explore-results-without-rerunning-sql) · [Keyboard shortcuts](#keyboard-shortcuts) · [Configuration](docs/v1.4/settings.md) · [Releases](https://github.com/0xjrr/bigtui/releases)
+[Install](#install) · [Quick start](#run) · [SQL and history](#write-sql-and-revisit-a-run) · [CSV export](#from-query-to-csv) · [Explore results](#explore-results-without-rerunning-sql) · [More demos](#more-walkthroughs) · [Keyboard shortcuts](#keyboard-shortcuts) · [Configuration](docs/v1.4/settings.md) · [Releases](https://github.com/0xjrr/bigtui/releases)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/v1.4/media/workspace-light.png">
   <img src="docs/v1.4/media/workspace.png" alt="bigtui with the store_sales table selected in Explorer, a revenue query in the editor and Braga’s online sales highlighted in Results">
 </picture>
 
-*All three walkthroughs use fictional retail data in Alacritty with JetBrains Mono. Follow the shortcuts along the bottom of each recording.*
+*The walkthroughs use fictional retail data in Alacritty with JetBrains Mono. Follow the shortcuts along the bottom of each recording.*
 
 ## Write SQL and revisit a run
 
@@ -170,6 +170,35 @@ Which city had the lowest in-store revenue on this page? Filter the 20 rows to 1
 4. Press **Esc**, then **Ctrl+P** and choose **Reset page sort and filter** to restore the original order.
 
 These changes apply only to the loaded page. A full export still includes every row returned by the query.
+
+### More walkthroughs
+
+<details>
+<summary><strong>Check an estimate, set a billing limit and cancel a query</strong></summary>
+
+The query starts with a 5 TB estimate, above the 2 GB limit. Adding a filter on the partition column `order_date` brings the simulated estimate down to 18.2 MB.
+
+![A date filter reduces the scan estimate, F7 sets a 25 MB limit and F6 cancels the running query](docs/v1.4/media/query-cost.gif)
+
+1. After editing the query, pause to read the estimate below Results.
+2. Press **F7**, type `25000000` and press **Enter**. Check that the header shows **Max: 25.0 MB**.
+3. Press **Ctrl+R** to run the query, then **F6** to request cancellation. In this example, Results confirms that the job was cancelled.
+
+</details>
+
+<details>
+<summary><strong>Edit five columns at once, find matches and undo a replacement</strong></summary>
+
+The query aliases `store_sales` as `s`. Add that prefix to five columns in one edit.
+
+![Use multiple cursors to add s. to five columns, find the next match, remove the prefixes with Replace All and undo the change](docs/v1.4/media/multi-cursor.gif)
+
+1. Place the cursor before `city`. Press **Alt+D** four times to add a cursor on each of the next four lines.
+2. Type `s.` once, then press **Esc** to return to a single cursor.
+3. Press **Ctrl+F**, enter `s.` and press **Enter**. Use **F3** to select the next match.
+4. Press **Alt+R** and confirm the search text. Leave the replacement empty and press **Enter** to remove all five prefixes. **Ctrl+Z** restores them together.
+
+</details>
 
 ## Customization and recovery
 
