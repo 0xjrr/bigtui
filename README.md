@@ -17,6 +17,8 @@ Start with an empty tab and select `store_sales` in Explorer. **Alt+E** writes t
 
 ![Generate SQL from the selected table, complete two columns, format the query, run it and restore the original SQL from Run History](docs/v1.4/media/sql-and-history.gif)
 
+[Watch in light theme](docs/v1.4/media/sql-and-history-light.gif)
+
 | Action | What to try |
 | --- | --- |
 | Complete a column | Alias the table as `s`. Type `where s.` to see its columns, then `ch` and **Enter** to accept `channel`. |
@@ -30,6 +32,8 @@ Start with an empty tab and select `store_sales` in Explorer. **Alt+E** writes t
 To share the online sales report, check the table schema, compare revenue by city and export the full result from the command palette.
 
 ![A 24-second terminal recording showing table search, schema inspection, SQL editing, query execution, expanded results and CSV export](docs/v1.4/media/query-to-csv.gif)
+
+[Watch in light theme](docs/v1.4/media/query-to-csv-light.gif)
 
 | Step | In bigtui |
 | --- | --- |
@@ -164,6 +168,8 @@ Which city had the lowest in-store revenue on this page? Filter the 20 rows to 1
 
 ![Filter the current page to Store, sort by revenue, inspect the payment breakdown in row 20 as formatted JSON, then restore the original page](docs/v1.4/media/explore-results.gif)
 
+[Watch in light theme](docs/v1.4/media/explore-results-light.gif)
+
 1. In Results, press **Ctrl+P**, choose **Filter rows on page** and enter `Store`.
 2. Move to `revenue_eur` and choose **Sort page by column** from **Ctrl+P**. The lowest value comes first and keeps its original row number, 20.
 3. Move right to `payment_mix` and press **Alt+I** to see the full JSON. The three payment counts add up to 221 orders.
@@ -179,6 +185,8 @@ The query starts with a 5 TB estimate, above the 2 GB limit. Adding a filter on 
 
 ![A date filter reduces the scan estimate, F7 sets a 25 MB limit and F6 cancels the running query](docs/v1.4/media/query-cost.gif)
 
+[Watch in light theme](docs/v1.4/media/query-cost-light.gif)
+
 1. After editing the query, pause to read the estimate below Results.
 2. Press **F7**, type `25000000` and press **Enter**. Check that the header shows **Max: 25.0 MB**.
 3. Press **Ctrl+R** to run the query, then **F6** to request cancellation. In this example, Results confirms that the job was cancelled.
@@ -188,6 +196,8 @@ The query starts with a 5 TB estimate, above the 2 GB limit. Adding a filter on 
 The query aliases `store_sales` as `s`. Add that prefix to five columns in one edit.
 
 ![Use multiple cursors to add s. to five columns, find the next match, remove the prefixes with Replace All and undo the change](docs/v1.4/media/multi-cursor.gif)
+
+[Watch in light theme](docs/v1.4/media/multi-cursor-light.gif)
 
 1. Place the cursor before `city`. Press **Alt+D** four times to add a cursor on each of the next four lines.
 2. Type `s.` once, then press **Esc** to return to a single cursor.
