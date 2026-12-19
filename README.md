@@ -2,20 +2,34 @@
 
 **A terminal workspace for BigQuery.** Browse tables across projects, write SQL with schema-aware completion, and inspect results alongside your query. Check the estimated bytes before a run and set a billing limit with **F7**.
 
-[Install](#install) · [Quick start](#run) · [Watch the walkthrough](#from-query-to-csv) · [Keyboard shortcuts](#keyboard-shortcuts) · [Configuration](docs/v1.4/settings.md) · [Releases](https://github.com/0xjrr/bigtui/releases)
+[Install](#install) · [Quick start](#run) · [SQL and history](#write-sql-and-revisit-a-run) · [CSV export](#from-query-to-csv) · [Keyboard shortcuts](#keyboard-shortcuts) · [Configuration](docs/v1.4/settings.md) · [Releases](https://github.com/0xjrr/bigtui/releases)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/v1.4/media/workspace-light.png">
   <img src="docs/v1.4/media/workspace.png" alt="bigtui with the store_sales table selected in Explorer, a revenue query in the editor and Braga’s online sales highlighted in Results">
 </picture>
 
+*Both walkthroughs use fictional retail data in Alacritty with JetBrains Mono. Follow the shortcuts along the bottom of each recording.*
+
+## Write SQL and revisit a run
+
+Start with an empty tab and select `store_sales` in Explorer. **Alt+E** writes the `SELECT` and `FROM` clauses using the table’s column names. Press **Ctrl+R** to run it.
+
+![Generate SQL from the selected table, complete two columns, format the query, run it and restore the original SQL from Run History](docs/v1.4/media/sql-and-history.gif)
+
+| Action | What to try |
+| --- | --- |
+| Complete a column | Alias the table as `s`. Type `where s.` to see its columns, then `ch` and **Enter** to accept `channel`. |
+| Format SQL | Finish the filter and sort, then press **Alt+Q**. The editor puts `WHERE` and `ORDER BY` on separate lines. |
+| Compare runs | Press **Ctrl+R** again. The filter reduces the result from 20 rows to 9. |
+| Restore SQL | Press **F10** to open Run History. Choose the earlier run with **↓** and press **Enter**. Its SQL returns to the editor without rerunning it. |
+| Search across tabs | Press **Alt+H** and type `9 rows` to find the filtered run. |
+
 ## From query to CSV
 
-Which cities bring in the most online revenue? Find the sales table, check its columns, then narrow the query to online orders and export the nine matching rows.
+To share the online sales report, check the table schema, compare revenue by city and export the full result from the command palette.
 
 ![A 24-second terminal recording showing table search, schema inspection, SQL editing, query execution, expanded results and CSV export](docs/v1.4/media/query-to-csv.gif)
-
-*Recorded in Alacritty with JetBrains Mono using fictional retail data. The strip below the workspace shows the keys used in each step.*
 
 | Step | In bigtui |
 | --- | --- |
