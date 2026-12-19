@@ -173,8 +173,7 @@ These changes apply only to the loaded page. A full export still includes every 
 
 ### More walkthroughs
 
-<details>
-<summary><strong>Check an estimate, set a billing limit and cancel a query</strong></summary>
+#### Check an estimate, set a billing limit and cancel a query
 
 The query starts with a 5 TB estimate, above the 2 GB limit. Adding a filter on the partition column `order_date` brings the simulated estimate down to 18.2 MB.
 
@@ -184,10 +183,7 @@ The query starts with a 5 TB estimate, above the 2 GB limit. Adding a filter on 
 2. Press **F7**, type `25000000` and press **Enter**. Check that the header shows **Max: 25.0 MB**.
 3. Press **Ctrl+R** to run the query, then **F6** to request cancellation. In this example, Results confirms that the job was cancelled.
 
-</details>
-
-<details>
-<summary><strong>Edit five columns at once, find matches and undo a replacement</strong></summary>
+#### Edit five columns at once, find matches and undo a replacement
 
 The query aliases `store_sales` as `s`. Add that prefix to five columns in one edit.
 
@@ -197,8 +193,6 @@ The query aliases `store_sales` as `s`. Add that prefix to five columns in one e
 2. Type `s.` once, then press **Esc** to return to a single cursor.
 3. Press **Ctrl+F**, enter `s.` and press **Enter**. Use **F3** to select the next match.
 4. Press **Alt+R** and confirm the search text. Leave the replacement empty and press **Enter** to remove all five prefixes. **Ctrl+Z** restores them together.
-
-</details>
 
 ## Customization and recovery
 
