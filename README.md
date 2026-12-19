@@ -1,4 +1,4 @@
-# bigtui
+# BigTUI
 
 **A terminal workspace for BigQuery.** Browse tables across projects, write SQL with schema-aware completion, and inspect results alongside your query. Check the estimated bytes before a run and set a billing limit with **F7**.
 
@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/v1.4/media/workspace-light.png">
-  <img src="docs/v1.4/media/workspace.png" alt="bigtui with the store_sales table selected in Explorer, a revenue query in the editor and Braga’s online sales highlighted in Results">
+  <img src="docs/v1.4/media/workspace.png" alt="BigTUI with the store_sales table selected in Explorer, a revenue query in the editor and Braga’s online sales highlighted in Results">
 </picture>
 
 *The walkthroughs use fictional retail data in Alacritty with JetBrains Mono. Follow the shortcuts along the bottom of each recording.*
@@ -35,7 +35,7 @@ To share the online sales report, check the table schema, compare revenue by cit
 
 [Watch in light theme](docs/v1.4/media/query-to-csv-light.gif)
 
-| Step | In bigtui |
+| Step | In BigTUI |
 | --- | --- |
 | Find the table | Press **Ctrl+S**, type `store_sales` and press **Enter**. Press **Enter** again to inspect the schema. |
 | Edit the query | Press **Esc** to close the schema and **Tab** to focus the editor. Replace the filter with `WHERE channel = 'Online'`. |
@@ -97,7 +97,7 @@ Verify the fingerprint when DNF asks to import the key.
 ```sh
 sudo tee /etc/yum.repos.d/bigtui.repo >/dev/null <<'EOF'
 [bigtui]
-name=bigtui
+name=BigTUI
 baseurl=https://raw.githubusercontent.com/0xjrr/bigtui/linux-packages/rpm
 enabled=1
 gpgcheck=1
@@ -149,7 +149,7 @@ bigtui
 bigtui --project YOUR_PROJECT_ID --file report.sql
 ```
 
-bigtui uses Google Application Default Credentials. If none are available, it starts `gcloud auth application-default login`, which requires the Google Cloud CLI on your `PATH`. Your account needs access to the projects and data you query.
+BigTUI uses Google Application Default Credentials. If none are available, it starts `gcloud auth application-default login`, which requires the Google Cloud CLI on your `PATH`. Your account needs access to the projects and data you query.
 
 Use `--project` to select the billing project or press **Ctrl+B** in Explorer. Opening SQL with `--file` or `--sql-file` leaves it unsubmitted and defers the first estimate until you edit it.
 
@@ -323,6 +323,6 @@ The [WinGet workflow](.github/workflows/winget.yml) generates and validates mani
 
 ## License
 
-bigtui is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE)
+BigTUI is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE)
 and [NOTICE](NOTICE) for the project terms and attribution. Third-party dependency
 licenses and notices are collected in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
