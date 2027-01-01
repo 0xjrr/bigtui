@@ -65,7 +65,9 @@ scoop install bigtui
 
 ### WinGet (Windows)
 
-The [initial catalog submission](https://github.com/microsoft/winget-pkgs/pull/510874) is pending. Until `winget search --id 0xjrr.bigtui --exact` finds it, use Scoop or download the Windows ZIP. Once listed, run `winget install --id 0xjrr.bigtui --exact`.
+```powershell
+winget install --id 0xjrr.bigtui --exact
+```
 
 ### Linux packages
 
